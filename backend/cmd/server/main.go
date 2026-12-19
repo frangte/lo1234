@@ -14,6 +14,9 @@ import (
 	"github.com/nakhoa/alo1234/backend/internal/store"
 )
 
+// version is set at build time: -ldflags "-X main.version=<git sha>"
+var version = "dev"
+
 func env(k, def string) string {
 	if v := os.Getenv(k); v != "" {
 		return v
@@ -43,7 +46,7 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/ws", h.Handler(hub.Options{AllowedOrigins: origins, TrustProxy: os.Getenv("TRUST_PROXY") == "1"}))
 	mux.HandleFunc("/api/health", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, map[string]string{"status": "ok"})
+		writeJSON(w, map[string]string{"status": "ok", "version": version})
 	})
 	mux.HandleFunc("/api/stats", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, h.Stats())
@@ -78,7 +81,7 @@ func main() {
 		mux.Handle("/", spa(staticDir))
 	}
 
-	log.Printf("alo1234 backend listening on %s (data: %s)", addr, dataDir)
+	log.Printf("lo1234 backend %s listening on %s (data: %s)", version, addr, dataDir)
 	log.Fatal(http.ListenAndServe(addr, mux))
 }
 

@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/nakhoa/alo1234/backend/internal/game"
+	"github.com/nakhoa/alo1234/backend/internal/region"
 	"github.com/nakhoa/alo1234/backend/internal/store"
 )
 
@@ -30,7 +31,14 @@ type In struct {
 	Pairs  []string        `json:"pairs,omitempty"`
 	ID     string          `json:"id,omitempty"`
 	Reason string          `json:"reason,omitempty"`
+	Region string          `json:"region,omitempty"`
+	Same   bool            `json:"same,omitempty"`
+	Hide   bool            `json:"hide,omitempty"`
 }
+
+// RegionWait is how long someone who prefers their own province waits before
+// being matched with anyone.
+var RegionWait = 10 * time.Second
 
 type line struct {
 	from *Client
@@ -85,8 +93,13 @@ func New(s *store.Store) *Hub {
 func (h *Hub) loop() {
 	t := time.NewTicker(15 * time.Second)
 	prune := time.NewTicker(time.Hour)
+	rematch := time.NewTicker(time.Second)
 	for {
 		select {
+		case <-rematch.C:
+			h.mu.Lock()
+			h.matchQueue()
+			h.mu.Unlock()
 		case <-t.C:
 			h.mu.Lock()
 			n := len(h.clients)
@@ -122,7 +135,7 @@ func (h *Hub) register(c *Client) {
 		old.sendJSON(map[string]any{"t": "replaced"})
 	}
 	h.byCID[c.cid] = c
-	c.sendJSON(map[string]any{"t": "welcome", "online": len(h.clients)})
+	c.sendJSON(map[string]any{"t": "welcome", "online": len(h.clients), "guess": c.guess})
 }
 
 func (h *Hub) unregister(c *Client) {
@@ -150,7 +163,7 @@ func (h *Hub) handle(c *Client, in *In) {
 	case "hello":
 		h.hello(c, in.Pairs)
 	case "find":
-		h.find(c)
+		h.find(c, in)
 	case "cancel":
 		h.dequeue(c)
 	case "leave":
@@ -188,7 +201,7 @@ func (h *Hub) handle(c *Client, in *In) {
 
 // ---------- matching ----------
 
-func (h *Hub) find(c *Client) {
+func (h *Hub) find(c *Client, in *In) {
 	if h.store.Banned(c.cid, c.ip) {
 		c.sendJSON(map[string]any{"t": "banned"})
 		return
@@ -197,8 +210,13 @@ func (h *Hub) find(c *Client) {
 		h.endRoom(c, "skip")
 	}
 	h.dequeue(c)
+	c.region, c.same, c.hide = "", false, in.Hide
+	if region.Valid(in.Region) {
+		c.region, c.same = in.Region, in.Same
+	}
+	c.since = time.Now()
 	for i, w := range h.queue {
-		if w.cid == c.cid || h.store.Blocked(c.cid, w.cid, w.ip) || h.store.Blocked(w.cid, c.cid, c.ip) {
+		if !h.compatible(c, w, c.since) {
 			continue
 		}
 		h.queue = append(h.queue[:i], h.queue[i+1:]...)
@@ -209,6 +227,37 @@ func (h *Hub) find(c *Client) {
 	c.searching = true
 	h.queue = append(h.queue, c)
 	c.sendJSON(map[string]any{"t": "searching"})
+}
+
+// regionOK: x accepts y if x doesn't care, or y is from x's province, or x has waited long enough.
+func regionOK(x, y *Client, now time.Time) bool {
+	return !x.same || x.region == y.region || now.Sub(x.since) >= RegionWait
+}
+
+func (h *Hub) compatible(a, b *Client, now time.Time) bool {
+	if a == b || a.cid == b.cid || h.store.Blocked(a.cid, b.cid, b.ip) || h.store.Blocked(b.cid, a.cid, a.ip) {
+		return false
+	}
+	return regionOK(a, b, now) && regionOK(b, a, now)
+}
+
+// matchQueue pairs up people who are waiting, e.g. once a same-province wait runs out.
+func (h *Hub) matchQueue() {
+	now := time.Now()
+	for i := 0; i < len(h.queue); i++ {
+		for j := i + 1; j < len(h.queue); j++ {
+			a, b := h.queue[i], h.queue[j]
+			if !h.compatible(a, b, now) {
+				continue
+			}
+			h.queue = append(h.queue[:j], h.queue[j+1:]...)
+			h.queue = append(h.queue[:i], h.queue[i+1:]...)
+			a.searching, b.searching = false, false
+			h.match(a, b)
+			i--
+			break
+		}
+	}
 }
 
 func (h *Hub) dequeue(c *Client) {
@@ -227,8 +276,15 @@ func (h *Hub) dequeue(c *Client) {
 func (h *Hub) match(a, b *Client) {
 	r := &Room{id: store.NewID(), a: a, b: b, start: time.Now(), keep: map[*Client]bool{}}
 	a.room, b.room = r, r
-	a.sendJSON(map[string]any{"t": "matched", "country": b.country})
-	b.sendJSON(map[string]any{"t": "matched", "country": a.country})
+	a.sendJSON(map[string]any{"t": "matched", "country": b.country, "region": shownRegion(b)})
+	b.sendJSON(map[string]any{"t": "matched", "country": a.country, "region": shownRegion(a)})
+}
+
+func shownRegion(c *Client) string {
+	if c.hide {
+		return ""
+	}
+	return c.region
 }
 
 func (h *Hub) endRoom(c *Client, reason string) {

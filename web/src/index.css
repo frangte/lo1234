@@ -22,8 +22,9 @@
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
+/* Dark: follows the device unless the user picked a theme (html[data-theme]). */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #101010;
     --fg: #f3f5f7;
     --mut: #8a8a8a;
@@ -33,8 +34,22 @@
     --sheet: #181818;
     --scrim: rgba(0, 0, 0, 0.65);
     --ring: rgba(243, 245, 247, 0.9);
+    color-scheme: dark;
   }
 }
+:root[data-theme="dark"] {
+    --bg: #101010;
+    --fg: #f3f5f7;
+    --mut: #8a8a8a;
+    --line: rgba(243, 245, 247, 0.15);
+    --soft: #1e1e1e;
+    --soft-2: #2a2a2a;
+    --sheet: #181818;
+    --scrim: rgba(0, 0, 0, 0.65);
+    --ring: rgba(243, 245, 247, 0.9);
+  color-scheme: dark;
+}
+:root[data-theme="light"] { color-scheme: light; }
 
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; height: 100%; }
@@ -262,3 +277,20 @@ input, textarea { font: inherit; color: inherit; }
 .pin .info { min-width: 0; }
 .pin .info small { color: var(--mut); font-size: 14px; display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .section-label { padding: 18px 20px 6px; color: var(--mut); font-size: 13px; font-weight: 600; }
+
+/* ---------- province ---------- */
+.region-bar { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 14px; }
+.region-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; }
+.region-q { margin: 0; color: var(--fg) !important; }
+.switch { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.switch.off { opacity: .45; cursor: default; }
+.switch input, .region-hide input { accent-color: var(--fg); width: 18px; height: 18px; }
+.region-search { width: 100%; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--soft); padding: 0 14px; outline: none; margin-bottom: 6px; }
+.region-search:focus { border-color: var(--mut); }
+.region-hide { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 2px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.region-hide b { display: block; font-weight: 600; }
+.region-hide small { color: var(--mut); font-size: 13px; }
+.region-list { display: flex; flex-direction: column; }
+.region-list button { display: flex; justify-content: space-between; align-items: center; padding: 13px 2px; border-bottom: 1px solid var(--line); text-align: left; font-weight: 500; }
+.region-list button:last-child { border-bottom: 0; }
+.sheet { text-align: left; }

@@ -1,12 +1,48 @@
-# alo1234 mobile (để sau)
+# lo1234 mobile (Flutter)
 
-Kế hoạch: **Expo (React Native) + TypeScript**, dùng chung backend và giao thức WS.
+App iOS/Android của lo1234, dùng chung backend Go và giao thức WebSocket với bản web (`docs/protocol.md`).
 
-1. `npx create-expo-app mobile -t expo-template-blank-typescript`
-2. Copy `web/src/lib/alo.ts` sang. File này không dùng React DOM, chỉ cần:
-   - thay `localStorage` trong `storage.ts` bằng `@react-native-async-storage/async-storage` (hoặc MMKV)
-   - thay `wsURL()` bằng URL server thật (`wss://alo1234.vn/ws`)
-   - thay `window.setTimeout` bằng `setTimeout`
-3. Các màn: Home → Chat (bottom sheet game) → Bạn bè. Giữ style viền đen, nút vàng như web.
-4. Thêm push notification (Expo Notifications) khi bạn bè nhắn lúc app ở nền. Cần backend lưu push token theo pair.
-5. Lên store: Apple/Google bắt buộc app chat ẩn danh phải có **báo cáo + chặn + điều khoản + lọc nội dung**. Backend đã có báo cáo và chặn, còn phải thêm lọc từ ngữ trước khi nộp.
+## Chạy lần đầu
+
+Cần Flutter ≥ 3.22 (`brew install --cask flutter`, rồi chạy `flutter doctor`).
+
+```bash
+cd mobile
+flutter create . --org vn.lo1234 --project-name lo1234   # tạo thư mục android/ ios/ (giữ nguyên lib/ và pubspec.yaml)
+flutter pub get
+```
+
+Chạy backend ở máy Mac (`cd backend && go run ./cmd/server`), rồi:
+
+```bash
+# Android emulator: 10.0.2.2 là localhost của máy Mac
+flutter run
+
+# iPhone simulator
+flutter run --dart-define=WS_URL=ws://localhost:8080/ws
+
+# Điện thoại thật cùng Wi-Fi: thay bằng IP LAN của máy Mac (System Settings → Wi-Fi → Details)
+flutter run --dart-define=WS_URL=ws://192.168.1.10:8080/ws
+```
+
+Bản production: `--dart-define=WS_URL=wss://<domain>/ws`.
+
+Lưu ý khi chạy trên máy thật với `ws://` (không mã hoá):
+- Android: thêm `android:usesCleartextTraffic="true"` vào thẻ `<application>` trong `android/app/src/main/AndroidManifest.xml` (chỉ dùng khi dev).
+- iOS: thêm `NSAppTransportSecurity` → `NSAllowsArbitraryLoads = true` vào `ios/Runner/Info.plist` (chỉ dùng khi dev).
+
+## Cấu trúc
+
+```
+lib/
+  main.dart, app.dart        khởi tạo, theme sáng/tối/theo máy
+  core/                      AloClient (WebSocket + trạng thái), models, 34 tỉnh
+  screens/                   màn chào, chat, điều khoản/quyền riêng tư
+  widgets/                   linh vật, chọn tỉnh, nút theme, màu
+  games/                     ca-rô, thả 4, oẳn tù tì, bạn chọn cái nào
+assets/mascot/               8 biểu cảm muffin (SVG)
+```
+
+## Trước khi lên store
+
+App chat ẩn danh với người lạ phải có: điều khoản bắt buộc đồng ý (đã có hộp 18+), báo cáo và chặn (đã có), **lọc nội dung nhạy cảm** (chưa có), và thông tin liên hệ hỗ trợ.

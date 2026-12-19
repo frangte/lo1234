@@ -8,7 +8,7 @@ Mỗi frame là JSON, có field `t` là loại tin.
 | t | field | ý nghĩa |
 |---|---|---|
 | `hello` | `pairs: string[]` | gửi sau khi kết nối: danh sách mã cặp bạn bè đang lưu trên máy |
-| `find` | | tìm người lạ. Nếu đang chat thì kết thúc cuộc cũ (= Next) |
+| `find` | `region?, same?, hide?` | tìm người lạ. Nếu đang chat thì kết thúc cuộc cũ (= Next). `region` là mã tỉnh (34 tỉnh, xem `backend/internal/region`), `same` = ưu tiên cùng tỉnh (sau 10 giây sẽ ghép với bất kỳ ai), `hide` = không cho người lạ thấy tỉnh của mình. Gửi lại `find` khi đang tìm để đổi tuỳ chọn |
 | `cancel` | | thôi tìm |
 | `leave` | | rời cuộc tám |
 | `msg` | `text` | gửi tin |
@@ -28,10 +28,10 @@ Mỗi frame là JSON, có field `t` là loại tin.
 
 | t | field | ý nghĩa |
 |---|---|---|
-| `welcome` | `online` | |
+| `welcome` | `online, guess` | `guess` là mã tỉnh đoán từ IP qua header Cloudflare `CF-Region` (có thể rỗng) |
 | `online` | `n` | cập nhật số người online mỗi 15 giây |
 | `searching` | | đang ở trong hàng đợi |
-| `matched` | `country` | đã ghép được (mã quốc gia, có thể rỗng) |
+| `matched` | `country, region` | đã ghép được. `region` là mã tỉnh của người lạ, rỗng nếu họ ẩn hoặc chưa chọn |
 | `msg` | `text, ts` | |
 | `typing` | `on` | |
 | `ended` | `reason: skip\|leave\|disconnect\|report, by: you\|peer` | người bị báo cáo chỉ nhận `leave` |

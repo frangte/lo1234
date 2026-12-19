@@ -4,7 +4,8 @@ Hai người lạ. Một cuộc tám. Bản clone tính năng của twostranger.
 
 - **backend/**: Go + WebSocket (gorilla/websocket). Không cần database.
 - **web/**: React + Vite + TypeScript, CSS thuần.
-- **mobile/**: để sau (Expo React Native), xem `mobile/README.md`.
+- **mobile/**: app iOS/Android bằng Flutter, xem `mobile/README.md`.
+- **shared/**: phần lõi TypeScript (kết nối, trạng thái, 34 tỉnh) mà web dùng.
 - **docs/protocol.md**: giao thức WebSocket, web và mobile dùng chung.
 
 ## Tính năng

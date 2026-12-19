@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+	"github.com/nakhoa/alo1234/backend/internal/region"
 )
 
 const (
@@ -28,9 +29,15 @@ type Client struct {
 	ip      string
 	country string
 
+	guess string // province code guessed from the CDN's geolocation header
+
 	// guarded by hub.mu
 	room      *Room
 	searching bool
+	since     time.Time // when the current search started
+	region    string    // province code the user picked ("" = not set)
+	same      bool      // prefer strangers from the same province
+	hide      bool      // don't show my province to strangers
 	pairs     map[string]bool
 
 	sendMu sync.Mutex
@@ -99,6 +106,9 @@ func (h *Hub) Handler(opt Options) http.HandlerFunc {
 				return true
 			}
 			o := r.Header.Get("Origin")
+			if o == "" {
+				return true // native apps (Flutter) send no Origin; browsers always do
+			}
 			for _, a := range opt.AllowedOrigins {
 				if o == a {
 					return true
@@ -119,7 +129,7 @@ func (h *Hub) Handler(opt Options) http.HandlerFunc {
 		}
 		c := &Client{
 			hub: h, conn: conn, send: make(chan []byte, 64), cid: cid,
-			ip: clientIP(r, opt.TrustProxy), country: country(r),
+			ip: clientIP(r, opt.TrustProxy), country: country(r), guess: guessRegion(r),
 			pairs: map[string]bool{}, tokens: 8, last: time.Now(),
 		}
 		h.register(c)
@@ -182,6 +192,9 @@ func (c *Client) writePump() {
 
 func clientIP(r *http.Request, trustProxy bool) string {
 	if trustProxy {
+		if cf := r.Header.Get("CF-Connecting-IP"); cf != "" {
+			return strings.TrimSpace(cf)
+		}
 		if xf := r.Header.Get("X-Forwarded-For"); xf != "" {
 			return strings.TrimSpace(strings.Split(xf, ",")[0])
 		}
@@ -194,6 +207,18 @@ func clientIP(r *http.Request, trustProxy bool) string {
 		return r.RemoteAddr
 	}
 	return host
+}
+
+// guessRegion maps Cloudflare's visitor location headers (Managed Transform
+// "Add visitor location headers") to one of the 34 provinces.
+func guessRegion(r *http.Request) string {
+	if !strings.EqualFold(r.Header.Get("CF-IPCountry"), "VN") {
+		return ""
+	}
+	if g := region.Guess(r.Header.Get("CF-Region")); g != "" {
+		return g
+	}
+	return region.Guess(r.Header.Get("CF-IPCity"))
 }
 
 // country reads the visitor's country code set by a CDN (Cloudflare) if any.

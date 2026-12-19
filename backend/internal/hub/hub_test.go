@@ -1,6 +1,7 @@
 package hub
 
 import (
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -44,7 +45,7 @@ func (c *tc) expect(typ string) map[string]any {
 		if m["t"] == typ {
 			return m
 		}
-		if m["t"] == "online" {
+		if m["t"] == "online" || (typ == "matched" && m["t"] == "searching") {
 			continue
 		}
 		c.t.Fatalf("want %q, got %v", typ, m)
@@ -173,5 +174,25 @@ func TestChatGameKeepReport(t *testing.T) {
 	c.conn.Close()
 	if m := b.expect("ended"); m["reason"] != "disconnect" {
 		t.Fatalf("got %v", m)
+	}
+}
+
+func TestOriginCheck(t *testing.T) {
+	st, _ := store.Open(t.TempDir())
+	srv := httptest.NewServer(New(st).Handler(Options{AllowedOrigins: []string{"https://lo1234.tinymap.live"}}))
+	defer srv.Close()
+	url := "ws" + strings.TrimPrefix(srv.URL, "http") + "?cid=oooooooooooooooooooo"
+	for origin, ok := range map[string]bool{"": true, "https://lo1234.tinymap.live": true, "https://evil.example": false} {
+		h := http.Header{}
+		if origin != "" {
+			h.Set("Origin", origin)
+		}
+		c, _, err := websocket.DefaultDialer.Dial(url, h)
+		if (err == nil) != ok {
+			t.Errorf("origin %q: connected=%v want %v", origin, err == nil, ok)
+		}
+		if c != nil {
+			c.Close()
+		}
 	}
 }
