@@ -22,7 +22,7 @@ DEPLOY_HOST=root@<IP> ./deploy/deploy-api.sh setup     # cài Caddy, tạo user,
 DEPLOY_HOST=root@<IP> ./deploy/deploy-api.sh           # test, build, upload, restart, kiểm tra
 ```
 
-Thêm `BEHIND_CLOUDFLARE=1` trước lệnh `setup` nếu dùng proxy Cloudflare. Server ARM thì thêm `GOARCH=arm64`.
+Thêm `BEHIND_CLOUDFLARE=1` trước lệnh `setup` nếu dùng proxy Cloudflare. Script tự nhận server là amd64 hay arm64. Máy chưa cài Go thì script dùng file build sẵn trong `deploy/build/`.
 
 ## 3. API (các lần sau)
 

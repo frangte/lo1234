@@ -11,14 +11,16 @@
 #   API_DOMAIN       default api.lo1234.tinymap.live
 #   WEB_ORIGIN       default https://lo1234.tinymap.live (only origin browsers may connect from)
 #   BEHIND_CLOUDFLARE=1  set if DNS for API_DOMAIN is proxied (orange cloud) by Cloudflare
-#   GOARCH           default amd64 (use arm64 for ARM servers)
+#   API_PORT         default 18234 (local port the Go server listens on; Caddy proxies to it)
+#   GOARCH           default: detected from the server (amd64 / arm64)
 #   SSH_OPTS         extra ssh options, e.g. "-i ~/.ssh/lo1234 -p 2222"
 set -euo pipefail
 
 API_DOMAIN="${API_DOMAIN:-api.lo1234.tinymap.live}"
 WEB_ORIGIN="${WEB_ORIGIN:-https://lo1234.tinymap.live}"
 BEHIND_CLOUDFLARE="${BEHIND_CLOUDFLARE:-0}"
-GOARCH="${GOARCH:-amd64}"
+GOARCH="${GOARCH:-}"
+API_PORT="${API_PORT:-18234}"
 SSH_OPTS="${SSH_OPTS:-}"
 CMD="${1:-deploy}"
 
@@ -30,24 +32,47 @@ REMOTE_DIR=/opt/lo1234
 die() { echo "✗ $*" >&2; exit 1; }
 step() { echo "→ $*"; }
 
-[ -n "${DEPLOY_HOST:-}" ] || die "set DEPLOY_HOST, e.g. DEPLOY_HOST=root@1.2.3.4 $0 $CMD"
+[ -n "${DEPLOY_HOST:-}" ] || [ "$CMD" = build ] || die "set DEPLOY_HOST, e.g. DEPLOY_HOST=root@1.2.3.4 $0 $CMD"
 # shellcheck disable=SC2086,SC2029
 remote() { ssh $SSH_OPTS "$DEPLOY_HOST" "$@"; }
 # shellcheck disable=SC2086
 upload() { scp $SSH_OPTS "$1" "$DEPLOY_HOST:$2"; }
 
+detect_arch() {
+  [ -n "$GOARCH" ] && return
+  case "$(remote uname -m)" in
+    x86_64|amd64) GOARCH=amd64 ;;
+    aarch64|arm64) GOARCH=arm64 ;;
+    *) die "unsupported server CPU: $(remote uname -m)" ;;
+  esac
+}
+
+# Builds deploy/build/lo1234-api-linux-$GOARCH. Without Go installed, uses the prebuilt binary if present.
 build() {
-  command -v go >/dev/null || die "Go is not installed (brew install go)"
+  GOARCH="${GOARCH:-amd64}"
+  OUT="$BUILD/$BIN-linux-$GOARCH"
+  if ! command -v go >/dev/null; then
+    [ -x "$OUT" ] || die "Go is not installed and no prebuilt $OUT (brew install go)"
+    step "Go not installed, using prebuilt $OUT"
+    return
+  fi
   step "test backend"
   (cd "$ROOT/backend" && go test ./...)
   step "build linux/$GOARCH binary"
   mkdir -p "$BUILD"
   (cd "$ROOT/backend" && CGO_ENABLED=0 GOOS=linux GOARCH="$GOARCH" \
     go build -trimpath -ldflags "-s -w -X main.version=$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo dev)" \
-    -o "$BUILD/$BIN" ./cmd/server)
+    -o "$OUT" ./cmd/server)
+}
+
+need_root() {
+  # shellcheck disable=SC2016 # expands on the server
+  remote '[ "$(id -u)" = 0 ] || sudo -n true' 2>/dev/null ||
+    die "$DEPLOY_HOST needs root, or sudo without a password prompt (or use DEPLOY_HOST=root@...)"
 }
 
 setup() {
+  need_root
   step "setting up $DEPLOY_HOST for $API_DOMAIN"
   if [ "$BEHIND_CLOUDFLARE" = "1" ]; then
     # Cloudflare sets the real client IP and location headers.
@@ -59,9 +84,23 @@ setup() {
 	request_header -CF-Region
 	request_header -CF-IPCity"
   fi
-  remote "API_DOMAIN='$API_DOMAIN' WEB_ORIGIN='$WEB_ORIGIN' STRIP='$STRIP' bash -s" <<'REMOTE'
+  remote "API_DOMAIN='$API_DOMAIN' WEB_ORIGIN='$WEB_ORIGIN' API_PORT='$API_PORT' STRIP='$STRIP' bash -s" <<'REMOTE'
 set -euo pipefail
 SUDO=""; [ "$(id -u)" = 0 ] || SUDO="sudo"
+
+# The port must be free, or already ours.
+if command -v ss >/dev/null; then
+  USED="$($SUDO ss -Hltnp "sport = :$API_PORT" 2>/dev/null || true)"
+elif (exec 3<>"/dev/tcp/127.0.0.1/$API_PORT") 2>/dev/null && ! systemctl is-active --quiet lo1234-api 2>/dev/null; then
+  USED="something is listening on 127.0.0.1:$API_PORT"
+else
+  USED=""
+fi
+if [ -n "$USED" ] && ! echo "$USED" | grep -q lo1234-api; then
+  echo "  port $API_PORT is already used by:" >&2; echo "$USED" >&2
+  echo "  pick another one: API_PORT=<port> ./deploy/deploy-api.sh setup" >&2
+  exit 1
+fi
 
 if ! command -v caddy >/dev/null; then
   echo "  installing Caddy"
@@ -80,7 +119,7 @@ $SUDO mkdir -p /opt/lo1234 /etc/lo1234 /etc/caddy/sites
 if [ ! -f /etc/lo1234/api.env ]; then
   TOKEN="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
   $SUDO tee /etc/lo1234/api.env >/dev/null <<EOF
-ADDR=127.0.0.1:8080
+ADDR=127.0.0.1:$API_PORT
 DATA_DIR=/var/lib/lo1234
 ALLOWED_ORIGINS=$WEB_ORIGIN
 TRUST_PROXY=1
@@ -90,7 +129,7 @@ EOF
   echo "  ADMIN_TOKEN created in /etc/lo1234/api.env"
 else
   # keep the existing token, update the origin
-  $SUDO sed -i "s#^ALLOWED_ORIGINS=.*#ALLOWED_ORIGINS=$WEB_ORIGIN#" /etc/lo1234/api.env
+  $SUDO sed -i -e "s#^ALLOWED_ORIGINS=.*#ALLOWED_ORIGINS=$WEB_ORIGIN#" -e "s#^ADDR=.*#ADDR=127.0.0.1:$API_PORT#" /etc/lo1234/api.env
 fi
 
 $SUDO tee /etc/systemd/system/lo1234-api.service >/dev/null <<'EOF'
@@ -120,14 +159,34 @@ $SUDO tee /etc/caddy/sites/lo1234-api.caddy >/dev/null <<EOF
 $API_DOMAIN {
 	$STRIP
 	encode gzip
-	reverse_proxy 127.0.0.1:8080
+	reverse_proxy 127.0.0.1:$API_PORT
 }
 EOF
-grep -q 'import sites/\*' /etc/caddy/Caddyfile 2>/dev/null || echo 'import sites/*' | $SUDO tee -a /etc/caddy/Caddyfile >/dev/null
+CF=/etc/caddy/Caddyfile
+SITE=/etc/caddy/sites/lo1234-api.caddy
+# Undo the line an earlier version of this script appended (it duplicated sites already imported).
+if ! $SUDO caddy validate --config "$CF" >/dev/null 2>&1 && [ "$($SUDO tail -n 1 "$CF")" = 'import sites/*' ]; then
+  $SUDO sed -i '$d' "$CF"
+  echo "  removed the duplicate 'import sites/*' line added by the previous run"
+fi
+$SUDO caddy validate --config "$CF" >/dev/null 2>&1 || { echo "  $CF is invalid before our change, not touching it" >&2; $SUDO caddy validate --config "$CF" >&2; exit 1; }
+
+# Only add an import if the existing config does not already load our site file.
+if $SUDO caddy adapt --config "$CF" 2>/dev/null | grep -q "\"$API_DOMAIN\""; then
+  echo "  $API_DOMAIN already loaded by the existing Caddyfile"
+else
+  $SUDO cp "$CF" "$CF.bak-lo1234"
+  echo "import $SITE" | $SUDO tee -a "$CF" >/dev/null
+  if ! $SUDO caddy validate --config "$CF" >/dev/null 2>&1; then
+    $SUDO cp "$CF.bak-lo1234" "$CF"
+    echo "  adding the import broke the Caddyfile; restored the original" >&2
+    exit 1
+  fi
+  echo "  added 'import $SITE' to $CF (backup: $CF.bak-lo1234)"
+fi
 
 $SUDO systemctl daemon-reload
 $SUDO systemctl enable lo1234-api >/dev/null
-$SUDO caddy validate --config /etc/caddy/Caddyfile >/dev/null
 $SUDO systemctl reload caddy || $SUDO systemctl restart caddy
 echo "  setup done"
 REMOTE
@@ -135,9 +194,11 @@ REMOTE
 }
 
 deploy() {
+  need_root
+  detect_arch
   build
   step "upload"
-  upload "$BUILD/$BIN" "/tmp/$BIN.new"
+  upload "$BUILD/$BIN-linux-$GOARCH" "/tmp/$BIN.new"
   step "install + restart"
   remote "bash -s" <<REMOTE
 set -euo pipefail
@@ -147,8 +208,9 @@ SUDO=""; [ "\$(id -u)" = 0 ] || SUDO="sudo"
 [ -f $REMOTE_DIR/$BIN ] && \$SUDO cp $REMOTE_DIR/$BIN $REMOTE_DIR/$BIN.prev
 \$SUDO mv $REMOTE_DIR/$BIN.new $REMOTE_DIR/$BIN
 \$SUDO systemctl restart lo1234-api
+ADDR=\$(\$SUDO sed -n 's/^ADDR=//p' /etc/lo1234/api.env)
 for i in \$(seq 1 20); do
-  if curl -fsS http://127.0.0.1:8080/api/health >/dev/null 2>&1; then echo "  healthy"; exit 0; fi
+  if curl -fsS "http://\$ADDR/api/health" >/dev/null 2>&1; then echo "  healthy"; exit 0; fi
   sleep 0.5
 done
 echo "  not healthy, rolling back" >&2
@@ -167,9 +229,9 @@ REMOTE
 case "$CMD" in
   setup) setup ;;
   deploy) deploy ;;
-  build) build; echo "✓ $BUILD/$BIN" ;;
+  build) for a in amd64 arm64; do GOARCH=$a; build; done; echo "✓ $BUILD" ;;
   logs) remote "journalctl -u lo1234-api -f -n 100" ;;
-  status) remote "systemctl --no-pager status lo1234-api; curl -s http://127.0.0.1:8080/api/stats; echo" ;;
+  status) remote "systemctl --no-pager status lo1234-api; curl -s http://127.0.0.1:$API_PORT/api/stats; echo" ;;
   rollback)
     remote "set -e; S=''; [ \"\$(id -u)\" = 0 ] || S=sudo; \$S cp $REMOTE_DIR/$BIN.prev $REMOTE_DIR/$BIN && \$S systemctl restart lo1234-api && echo '✓ rolled back'" ;;
   *) die "unknown command: $CMD (setup|deploy|build|logs|status|rollback)" ;;
