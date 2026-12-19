@@ -1,0 +1,50 @@
+/* Landing: the page is a conversation. Uses the app's monochrome tokens (index.css). */
+.lp { min-height: 100%; background: var(--bg); color: var(--fg); display: flex; flex-direction: column; }
+.lp-col { width: 100%; max-width: 640px; margin: 0 auto; padding: 0 20px; }
+
+.lp-nav { display: flex; align-items: center; justify-content: space-between; height: 72px; }
+.lp-brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; letter-spacing: -0.02em; }
+.lp-brand img { width: 34px; height: 34px; }
+.lp-nav-r { display: flex; align-items: center; gap: 4px; }
+.lp-link { font-weight: 600; padding: 9px 12px; border-radius: 10px; }
+.lp-link:hover { background: var(--soft); }
+
+.lp-main { flex: 1; padding-top: clamp(24px, 8vh, 88px); padding-bottom: 40px; }
+.lp-hero { display: flex; align-items: flex-end; gap: 18px; margin-bottom: 28px; }
+.lp-mascot { flex-shrink: 0; margin-bottom: 6px; }
+.lp-h1 { margin: 0; font-weight: 400; }
+.lp-bot { background: #fff !important; }
+.lp-bot img { width: 26px; height: 26px; }
+.lp-h1 .alo { display: block; font-family: 'Be Vietnam Pro', sans-serif; font-weight: 800; font-size: clamp(72px, 20vw, 96px); line-height: .9; letter-spacing: -0.04em; }
+.lp-h1 .q { display: block; font-size: clamp(20px, 3.2vw, 24px); font-weight: 600; letter-spacing: -0.015em; margin-top: 14px; color: var(--mut); }
+
+/* conversation: reuses .brow/.bubble from the app */
+.lp-convo .brow { margin-top: 3px; }
+.lp-convo .bubble { font-size: 16px; padding: 10px 15px; }
+.lp-convo .in { animation: lpin .32s cubic-bezier(.2, .8, .2, 1) both; }
+.lp-attach { margin: 6px 0 10px 36px; max-width: 240px; }
+.lp-c4 { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; padding: 7px; border-radius: 16px; background: var(--soft); }
+.lp-c4 i { aspect-ratio: 1; border-radius: 50%; background: var(--bg); }
+.lp-c4 i.a { background: var(--fg); }
+.lp-c4 i.b { box-shadow: inset 0 0 0 4px var(--fg); }
+
+.lp-replies { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.lp-chip { height: 42px; padding: 0 16px; border-radius: 21px; border: 1px solid var(--line); font-weight: 600; background: var(--bg); transition: background .15s, transform .1s; }
+.lp-chip:hover { background: var(--soft); }
+.lp-chip:active { transform: scale(.97); }
+.lp-chip.go { background: var(--fg); color: var(--bg); border-color: var(--fg); padding: 0 20px; }
+.lp-chip.go:hover { opacity: .88; }
+
+.lp-foot { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 28px 0 36px; color: var(--mut); font-size: 13px; }
+.lp-foot a:hover { color: var(--fg); }
+.lp-toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 11px 18px; border-radius: 12px; font-weight: 600; }
+
+@keyframes lpin { from { opacity: 0; transform: translateY(10px) scale(.98); } }
+@media (max-width: 480px) {
+  .lp-mascot { width: 96px; height: 96px; }
+  .lp-hero { gap: 12px; }
+  .lp-hide { display: none !important; }
+  .lp-replies { justify-content: stretch; }
+  .lp-chip { flex: 1 1 auto; }
+  .lp-chip.go { flex-basis: 100%; height: 52px; font-size: 16px; }
+}

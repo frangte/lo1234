@@ -1,0 +1,206 @@
+package hub
+
+import (
+	"encoding/json"
+	"log"
+	"net"
+	"net/http"
+	"regexp"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/gorilla/websocket"
+)
+
+const (
+	writeWait  = 10 * time.Second
+	pongWait   = 60 * time.Second
+	pingPeriod = 50 * time.Second
+	maxMsgSize = 8 * 1024
+)
+
+type Client struct {
+	hub     *Hub
+	conn    *websocket.Conn
+	send    chan []byte
+	cid     string
+	ip      string
+	country string
+
+	// guarded by hub.mu
+	room      *Room
+	searching bool
+	pairs     map[string]bool
+
+	sendMu sync.Mutex
+	closed bool
+	tokens float64
+	last   time.Time
+}
+
+// allow is a small token bucket: 3 messages per second, bursts of 8.
+func (c *Client) allow() bool {
+	now := time.Now()
+	c.tokens += now.Sub(c.last).Seconds() * 3
+	if c.tokens > 8 {
+		c.tokens = 8
+	}
+	c.last = now
+	if c.tokens < 1 {
+		return false
+	}
+	c.tokens--
+	return true
+}
+
+func (c *Client) sendJSON(v any) {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return
+	}
+	c.sendMu.Lock()
+	defer c.sendMu.Unlock()
+	if c.closed {
+		return
+	}
+	select {
+	case c.send <- b:
+	default:
+		// Client is too slow; drop the connection instead of blocking the hub.
+		c.closed = true
+		close(c.send)
+	}
+}
+
+func (c *Client) close() {
+	c.sendMu.Lock()
+	defer c.sendMu.Unlock()
+	if !c.closed {
+		c.closed = true
+		close(c.send)
+	}
+}
+
+var cidRe = regexp.MustCompile(`^[a-zA-Z0-9-]{16,64}$`)
+
+type Options struct {
+	AllowedOrigins []string // empty = allow all (dev)
+	TrustProxy     bool     // read client IP from X-Forwarded-For / X-Real-IP
+}
+
+// Handler returns the WebSocket endpoint. Clients connect to /ws?cid=<device id>.
+func (h *Hub) Handler(opt Options) http.HandlerFunc {
+	up := websocket.Upgrader{
+		ReadBufferSize:  2048,
+		WriteBufferSize: 2048,
+		CheckOrigin: func(r *http.Request) bool {
+			if len(opt.AllowedOrigins) == 0 {
+				return true
+			}
+			o := r.Header.Get("Origin")
+			for _, a := range opt.AllowedOrigins {
+				if o == a {
+					return true
+				}
+			}
+			return false
+		},
+	}
+	return func(w http.ResponseWriter, r *http.Request) {
+		cid := r.URL.Query().Get("cid")
+		if !cidRe.MatchString(cid) {
+			http.Error(w, "bad cid", http.StatusBadRequest)
+			return
+		}
+		conn, err := up.Upgrade(w, r, nil)
+		if err != nil {
+			return
+		}
+		c := &Client{
+			hub: h, conn: conn, send: make(chan []byte, 64), cid: cid,
+			ip: clientIP(r, opt.TrustProxy), country: country(r),
+			pairs: map[string]bool{}, tokens: 8, last: time.Now(),
+		}
+		h.register(c)
+		go c.writePump()
+		c.readPump()
+	}
+}
+
+func (c *Client) readPump() {
+	defer func() {
+		c.hub.unregister(c)
+		c.close()
+		c.conn.Close()
+	}()
+	c.conn.SetReadLimit(maxMsgSize)
+	_ = c.conn.SetReadDeadline(time.Now().Add(pongWait))
+	c.conn.SetPongHandler(func(string) error { return c.conn.SetReadDeadline(time.Now().Add(pongWait)) })
+	for {
+		_, data, err := c.conn.ReadMessage()
+		if err != nil {
+			if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseNormalClosure, websocket.CloseNoStatusReceived) {
+				log.Printf("ws read: %v", err)
+			}
+			return
+		}
+		_ = c.conn.SetReadDeadline(time.Now().Add(pongWait))
+		var in In
+		if json.Unmarshal(data, &in) != nil {
+			continue
+		}
+		c.hub.handle(c, &in)
+	}
+}
+
+func (c *Client) writePump() {
+	t := time.NewTicker(pingPeriod)
+	defer func() {
+		t.Stop()
+		c.conn.Close()
+	}()
+	for {
+		select {
+		case b, ok := <-c.send:
+			_ = c.conn.SetWriteDeadline(time.Now().Add(writeWait))
+			if !ok {
+				_ = c.conn.WriteMessage(websocket.CloseMessage, []byte{})
+				return
+			}
+			if err := c.conn.WriteMessage(websocket.TextMessage, b); err != nil {
+				return
+			}
+		case <-t.C:
+			_ = c.conn.SetWriteDeadline(time.Now().Add(writeWait))
+			if err := c.conn.WriteMessage(websocket.PingMessage, nil); err != nil {
+				return
+			}
+		}
+	}
+}
+
+func clientIP(r *http.Request, trustProxy bool) string {
+	if trustProxy {
+		if xf := r.Header.Get("X-Forwarded-For"); xf != "" {
+			return strings.TrimSpace(strings.Split(xf, ",")[0])
+		}
+		if xr := r.Header.Get("X-Real-IP"); xr != "" {
+			return xr
+		}
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}
+
+// country reads the visitor's country code set by a CDN (Cloudflare) if any.
+func country(r *http.Request) string {
+	cc := strings.ToUpper(r.Header.Get("CF-IPCountry"))
+	if len(cc) == 2 && cc != "XX" && cc != "T1" {
+		return cc
+	}
+	return ""
+}

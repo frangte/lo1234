@@ -1,0 +1,53 @@
+# Giao thức WebSocket alo1234
+
+Kết nối: `GET /ws?cid=<device-id>`. `device-id` là chuỗi 16–64 ký tự `[a-zA-Z0-9-]`, sinh 1 lần và lưu trên máy.
+Mỗi frame là JSON, có field `t` là loại tin.
+
+## Client → Server
+
+| t | field | ý nghĩa |
+|---|---|---|
+| `hello` | `pairs: string[]` | gửi sau khi kết nối: danh sách mã cặp bạn bè đang lưu trên máy |
+| `find` | | tìm người lạ. Nếu đang chat thì kết thúc cuộc cũ (= Next) |
+| `cancel` | | thôi tìm |
+| `leave` | | rời cuộc tám |
+| `msg` | `text` | gửi tin |
+| `typing` | `on: bool` | đang gõ / ngừng gõ |
+| `report` | `reason` | báo cáo, chặn và kết thúc cuộc tám |
+| `keep` | | muốn làm bạn |
+| `game_invite` | `game: ttt\|c4\|rps\|wyr` | mời chơi (mời lại = phục thù) |
+| `game_accept` / `game_decline` | | nhận / từ chối lời mời (người mời gửi decline = huỷ lời mời) |
+| `game_move` | `data` | ttt `{cell:0-8}`, c4 `{col:0-6}`, rps `{choice:rock\|paper\|scissors}`, wyr `{choice:a\|b}` |
+| `game_quit` | | thoát game |
+| `dm` | `pair, text, id` | nhắn cho bạn bè (`id` do client tạo, dùng để xác nhận đã gửi) |
+| `dm_typing` | `pair, on` | |
+| `unpair` | `pair` | huỷ kết bạn |
+| `ping` | | |
+
+## Server → Client
+
+| t | field | ý nghĩa |
+|---|---|---|
+| `welcome` | `online` | |
+| `online` | `n` | cập nhật số người online mỗi 15 giây |
+| `searching` | | đang ở trong hàng đợi |
+| `matched` | `country` | đã ghép được (mã quốc gia, có thể rỗng) |
+| `msg` | `text, ts` | |
+| `typing` | `on` | |
+| `ended` | `reason: skip\|leave\|disconnect\|report, by: you\|peer` | người bị báo cáo chỉ nhận `leave` |
+| `banned` | | bị khoá tạm |
+| `slow_down` | | gửi nhanh quá |
+| `keep_sent` / `keep_req` | | mình đã rủ / người kia rủ |
+| `kept` | `pair, expires` | thành bạn bè |
+| `game_invited` / `game_invite` | `game` | mình đã mời / được mời |
+| `game_declined` | | |
+| `game_state` | `game, state` | trạng thái game, đã lọc theo góc nhìn người chơi (`state.you` = 0/1) |
+| `game_error` | `error` | |
+| `game_end` | `by` | |
+| `presence_all` | `online: {pair: bool}` | trả lời `hello` |
+| `presence` | `pair, online` | |
+| `dm` | `pair, text, ts, id` | |
+| `dm_ok` / `dm_fail` | `pair, id, ts?/reason` | |
+| `dm_typing` | `pair, on` | |
+| `unpaired` | `pair` | cặp đã bị huỷ hoặc hết hạn, xoá ở máy |
+| `replaced` | | cùng device mở ở tab khác |

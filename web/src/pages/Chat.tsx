@@ -1,0 +1,274 @@
+import { ChevronLeft, Flag, Gamepad2, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { StartButton, TopBar } from '../components/Layout'
+import { Mascot } from '../components/Mascot'
+import { Composer, STRANGER, Thread } from '../components/Thread'
+import { GameBoard, GamePicker, gameName, gameStatus } from '../components/games/Games'
+import { alo, type State } from '../lib/alo'
+import { type ChatLine, loadLastChat } from '../lib/storage'
+import { flag, useAlo } from '../lib/useAlo'
+import { OnlineCount } from './Home'
+
+const SEARCH_LINES = ['Đang tìm người lạ cho bồ…', 'Đợi xíu, sắp có người rồi…', 'Đang lùng khắp nơi…', 'Kiên nhẫn chút xíu nha…']
+
+function endText(e: State['end']): string {
+  if (!e) return ''
+  if (e.by === 'you') {
+    if (e.reason === 'report') return 'Đã báo cáo. Bồ sẽ không gặp lại người này nữa.'
+    if (e.reason === 'disconnect') return 'Mất kết nối rồi.'
+    return 'Bồ đã rời cuộc tám.'
+  }
+  if (e.reason === 'disconnect') return 'Người lạ rớt mạng mất tiêu.'
+  return 'Người lạ đã té 🏃'
+}
+
+export default function Chat() {
+  const s = useAlo()
+  const nav = useNavigate()
+  const [sheet, setSheet] = useState<'none' | 'games' | 'report'>('none')
+  const [review, setReview] = useState<ChatLine[] | null>(null)
+
+  const inChat = s.status === 'chatting'
+  const showThread = inChat || s.status === 'ended'
+
+  // A new game opens the sheet; a finished chat closes it.
+  const hadGame = useRef(false)
+  useEffect(() => {
+    if (s.game) setSheet('games')
+    else if (hadGame.current) setSheet('none') // game quit: close the board
+    hadGame.current = !!s.game
+  }, [!!s.game, s.game?.kind]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!inChat) setSheet('none')
+  }, [inChat])
+
+  const back = (
+    <button className="icon-btn" aria-label="Về trang chủ" onClick={() => nav('/')}>
+      <ChevronLeft size={26} />
+    </button>
+  )
+
+  return (
+    <div className="col chat-page">
+      <TopBar
+        left
+        start={back}
+        title={
+          showThread ? (
+            <>
+              Người lạ {flag(s.peerCountry)} {inChat && <span className="dot" aria-label="đang on" />}
+            </>
+          ) : review ? (
+            'Cuộc tám trước'
+          ) : (
+            'Tám'
+          )
+        }
+        end={inChat ? <ChatActions onGames={() => setSheet('games')} onReport={() => setSheet('report')} /> : <OnlineCount />}
+      />
+      <main className="panel">
+        {inChat && <StatusBar s={s} onOpen={() => setSheet('games')} />}
+
+        {s.status === 'connecting' && (
+          <div className="center">
+            <Mascot mood="ngu" size={104} bob />
+            <p>Đang kết nối…</p>
+          </div>
+        )}
+        {s.status === 'idle' && !review && <Idle onReview={setReview} />}
+        {s.status === 'idle' && review && (
+          <>
+            <Thread lines={review} peer={STRANGER} top={<div className="sys">Lưu trên máy bồ trong 1 ngày</div>} />
+            <div className="composer" style={{ gridTemplateColumns: '1fr', justifyItems: 'center' }}>
+              <button className="btn" onClick={() => setReview(null)}>Đóng</button>
+            </div>
+          </>
+        )}
+        {s.status === 'searching' && <Searching />}
+        {s.status === 'banned' && (
+          <div className="center">
+            <Mascot mood="gian" size={112} />
+            <h2>Tạm khoá 1 tiếng</h2>
+            <p>Bồ bị nhiều người báo cáo quá. Nghỉ xíu rồi quay lại tám tử tế nha.</p>
+            <button className="btn" onClick={() => nav('/')}>Về trang chủ</button>
+          </div>
+        )}
+
+        {showThread && (
+          <Thread
+            lines={s.lines}
+            peer={STRANGER}
+            typing={s.peerTyping && inChat}
+            top={
+              <div className="sys">
+                Đã ghép với một người lạ {flag(s.peerCountry)}
+                <br />
+                Chào hỏi đi bồ. Đừng chia sẻ số điện thoại hay địa chỉ nha.
+              </div>
+            }
+            bottom={
+              s.status === 'ended' ? (
+                <div className="sys" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+                  <Mascot mood={s.end?.by === 'peer' ? 'buon' : s.end?.reason === 'report' ? 'gian' : 'nhay'} size={72} />
+                  <b>{endText(s.end)}</b>
+                </div>
+              ) : undefined
+            }
+          />
+        )}
+        {inChat && <Composer placeholder="Nhắn cho người lạ…" onSend={(t) => alo.say(t)} onTyping={(on) => alo.typing(on)} autoFocus />}
+        {s.status === 'ended' && (
+          <div className="composer" style={{ gridTemplateColumns: '1fr 1fr', alignItems: 'center' }}>
+            <button className="btn lg" onClick={() => nav('/')}>Về nhà</button>
+            <button className="btn solid lg" onClick={() => alo.find()}>Tìm người mới</button>
+          </div>
+        )}
+      </main>
+
+      {sheet === 'games' && inChat && (
+        <Sheet onClose={() => setSheet('none')} title={s.game ? gameName(s.game.kind) : 'Chơi game hông?'} end={s.game && <button className="btn" onClick={() => alo.quitGame()}>Thôi</button>}>
+          {s.game ? <GameBoard kind={s.game.kind} state={s.game.state} /> : <GamePicker disabled={!!s.gameInvite} onPick={() => setSheet('none')} />}
+        </Sheet>
+      )}
+      {sheet === 'report' && inChat && <ReportDialog onClose={() => setSheet('none')} />}
+    </div>
+  )
+}
+
+function ChatActions({ onGames, onReport }: { onGames: () => void; onReport: () => void }) {
+  const [confirmNext, setConfirmNext] = useState(false)
+  useEffect(() => {
+    if (!confirmNext) return
+    const t = setTimeout(() => setConfirmNext(false), 3000)
+    return () => clearTimeout(t)
+  }, [confirmNext])
+  return (
+    <>
+      <button className="icon-btn" aria-label="Chơi game" title="Chơi game" onClick={onGames}>
+        <Gamepad2 size={22} />
+      </button>
+      <button className="icon-btn" aria-label="Báo cáo" title="Báo cáo" onClick={onReport}>
+        <Flag size={20} />
+      </button>
+      <button className={`btn ${confirmNext ? 'solid' : ''}`} style={{ marginLeft: 4 }} onClick={() => (confirmNext ? alo.find() : setConfirmNext(true))}>
+        {confirmNext ? 'Chắc chưa?' : 'Next'}
+      </button>
+    </>
+  )
+}
+
+/** One line under the header for whatever needs an answer: game invite, friend request, running game. */
+function StatusBar({ s, onOpen }: { s: State; onOpen: () => void }) {
+  const inv = s.gameInvite
+  if (inv?.from === 'peer')
+    return (
+      <div className="gamebar">
+        <div className="t"><Gamepad2 size={18} /><span>Người lạ rủ chơi <b>{gameName(inv.game)}</b></span></div>
+        <div style={{ display: 'flex', gap: 6 }}>
+          <button className="btn" onClick={() => alo.declineGame()}>Thôi</button>
+          <button className="btn solid" onClick={() => alo.acceptGame()}>Chơi</button>
+        </div>
+      </div>
+    )
+  if (inv?.from === 'me')
+    return (
+      <div className="gamebar">
+        <div className="t"><div className="spinner" style={{ width: 16, height: 16, borderWidth: 2 }} /><span className="mut">Chờ người lạ nhận lời chơi {gameName(inv.game)}…</span></div>
+        <button className="btn" onClick={() => alo.declineGame()}>Huỷ</button>
+      </div>
+    )
+  if (s.game)
+    return (
+      <button className="gamebar" style={{ width: '100%', textAlign: 'left' }} onClick={onOpen}>
+        <div className="t"><Gamepad2 size={18} /><span><b>{gameName(s.game.kind)}</b> · {gameStatus(s.game.kind, s.game.state)}</span></div>
+        <span className="mut" style={{ fontSize: 14 }}>Mở</span>
+      </button>
+    )
+  return null
+}
+
+function Sheet({ title, end, onClose, children }: { title: string; end?: React.ReactNode; onClose: () => void; children: React.ReactNode }) {
+  return (
+    <div className="scrim bottom" onClick={onClose}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+        <div className="grab" />
+        <div className="sheet-head">
+          <h3>{title}</h3>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            {end}
+            <button className="icon-btn" aria-label="Đóng" onClick={onClose}><X size={20} /></button>
+          </div>
+        </div>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+function Searching() {
+  const [i, setI] = useState(0)
+  useEffect(() => {
+    const t = setInterval(() => setI((x) => (x + 1) % SEARCH_LINES.length), 2500)
+    return () => clearInterval(t)
+  }, [])
+  return (
+    <div className="center">
+      <Mascot mood="ngacnhien" size={112} bob />
+      <h2>{SEARCH_LINES[i]}</h2>
+      <p>Có người là ghép liền, bồ hổng cần làm gì hết.</p>
+      <button className="btn" style={{ marginTop: 8 }} onClick={() => alo.cancel()}>Huỷ</button>
+    </div>
+  )
+}
+
+function Idle({ onReview }: { onReview: (l: ChatLine[]) => void }) {
+  const last = loadLastChat()
+  return (
+    <div className="center">
+      <Mascot mood="vui" size={112} bob />
+      <h2>Sẵn sàng tám chưa bồ?</h2>
+      <p>Bấm cái là ghép với một người lạ đang online.</p>
+      <StartButton className="btn solid lg" label="Tìm người lạ">Tìm người lạ</StartButton>
+      {last && (
+        <button className="btn" onClick={() => onReview(last)}>Xem lại cuộc tám trước</button>
+      )}
+    </div>
+  )
+}
+
+const REASONS = ['Spam, quảng cáo', 'Nói tục, xúc phạm', 'Nội dung 18+ không mong muốn', 'Có vẻ dưới 18 tuổi', 'Lừa đảo', 'Lý do khác']
+
+function ReportDialog({ onClose }: { onClose: () => void }) {
+  const [reason, setReason] = useState(REASONS[0])
+  return (
+    <div className="scrim" onClick={onClose}>
+      <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="rep-t" onClick={(e) => e.stopPropagation()}>
+        <div className="hd">
+          <h2 id="rep-t">Báo cáo người lạ</h2>
+          <p>Cuộc tám sẽ dừng và bồ sẽ không bị ghép lại với người này. Đoạn chat này được gửi cho đội kiểm duyệt.</p>
+        </div>
+        <div className="reasons" role="radiogroup">
+          {REASONS.map((r) => (
+            <label key={r}>
+              {r}
+              <input type="radio" name="reason" checked={reason === r} onChange={() => setReason(r)} />
+            </label>
+          ))}
+        </div>
+        <div className="opts">
+          <button
+            className="danger"
+            onClick={() => {
+              alo.report(reason)
+              onClose()
+            }}
+          >
+            Báo cáo
+          </button>
+          <button className="quiet" onClick={onClose}>Huỷ</button>
+        </div>
+      </div>
+    </div>
+  )
+}
