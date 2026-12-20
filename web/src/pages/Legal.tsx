@@ -48,10 +48,13 @@ export function Privacy() {
           <li>Thông tin thống kê của mỗi cuộc tám: thời gian bắt đầu/kết thúc, số tin nhắn, ai kết thúc, game đã chơi. Không có nội dung.</li>
           <li>Khi bồ <b>báo cáo</b> ai đó: đoạn chat của cuộc tám đó được lưu để đội kiểm duyệt xem xét.</li>
           <li>Mã thiết bị ẩn danh và địa chỉ IP của người bị báo cáo, để không ghép lại hai người với nhau và chặn người vi phạm.</li>
+          <li><b>Không lưu tên, giới tính hay nơi ở</b> bồ chọn. Server chỉ chuyển cho người lạ đang tám với bồ.</li>
+          <li>Địa chỉ IP được dùng để đoán bồ ở tỉnh nào (chỉ để gợi ý, không lưu), nhờ dữ liệu <a href="https://db-ip.com" target="_blank" rel="noreferrer">IP Geolocation by DB-IP</a>.</li>
         </ul>
         <h3>Máy của bồ lưu gì?</h3>
         <ul>
           <li>Mã thiết bị ẩn danh.</li>
+          <li>Tên ngẫu nhiên, giới tính và nơi ở bồ chọn.</li>
           <li>Cuộc tám gần nhất, trong 1 ngày.</li>
         </ul>
         <p>Xoá dữ liệu trình duyệt là xoá sạch mọi thứ trên máy.</p>

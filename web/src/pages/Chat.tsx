@@ -3,8 +3,10 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { StartButton, TopBar } from '../components/Layout'
 import { Mascot } from '../components/Mascot'
-import { RegionBar } from '../components/Region'
+import { ProfileCard, profileLine } from '../components/Profile'
+import { WaitWalk } from '../components/WaitWalk'
 import { ThemeButton } from '../components/ThemeButton'
+import { genderName } from '../../../shared/names'
 import { regionName } from '../lib/regions'
 import { Composer, STRANGER, Thread } from '../components/Thread'
 import { GameBoard, GamePicker, gameName, gameStatus } from '../components/games/Games'
@@ -60,7 +62,8 @@ export default function Chat() {
         title={
           showThread ? (
             <>
-              Người lạ {s.peerRegion ? <span className="mut" style={{ fontWeight: 500 }}>· {regionName(s.peerRegion)}</span> : flag(s.peerCountry)}{' '}
+              <span className="peer-name">{s.peerName || 'Người lạ'}</span>{' '}
+              {!s.peerRegion && flag(s.peerCountry)}{' '}
               {inChat && <span className="dot" aria-label="đang on" />}
             </>
           ) : review ? (
@@ -102,11 +105,13 @@ export default function Chat() {
         {showThread && (
           <Thread
             lines={s.lines}
-            peer={STRANGER}
+            peer={s.peerName ? { ...STRANGER, name: s.peerName } : STRANGER}
             typing={s.peerTyping && inChat}
             top={
               <div className="sys">
-                {s.peerRegion ? <>Đã ghép với một người lạ ở <b>{regionName(s.peerRegion)}</b></> : <>Đã ghép với một người lạ {flag(s.peerCountry)}</>}
+                Đã ghép với <b>{s.peerName || 'một người lạ'}</b>
+                {(s.peerGender || s.peerRegion) && <> · {[genderName(s.peerGender), regionName(s.peerRegion)].filter(Boolean).join(' · ')}</>}
+                {!s.peerRegion && s.peerCountry && <> {flag(s.peerCountry)}</>}
                 <br />
                 Chào hỏi đi bồ. Đừng chia sẻ số điện thoại hay địa chỉ nha.
               </div>
@@ -220,10 +225,10 @@ function Searching() {
   const { region, same } = s.prefs
   return (
     <div className="center">
-      <Mascot mood="ngacnhien" size={112} bob />
+      <WaitWalk size={160} />
       <h2>{same && region ? `Đang tìm người ở ${regionName(region)}…` : SEARCH_LINES[i]}</h2>
       <p>{same && region ? 'Hông có ai thì sau 10 giây sẽ tìm khắp nơi.' : 'Có người là ghép liền, bồ hổng cần làm gì hết.'}</p>
-      <RegionBar />
+      <p className="mut" style={{ fontSize: 14 }}>Bồ đang là <b style={{ color: 'var(--fg)' }}>{profileLine(s.profile.name, s.profile.gender, s.prefs.hide ? '' : s.prefs.region)}</b></p>
       <button className="btn" style={{ marginTop: 8 }} onClick={() => alo.cancel()}>Huỷ</button>
     </div>
   )
@@ -236,8 +241,8 @@ function Idle({ onReview }: { onReview: (l: ChatLine[]) => void }) {
       <Mascot mood="vui" size={112} bob />
       <h2>Sẵn sàng tám chưa bồ?</h2>
       <p>Bấm cái là ghép với một người lạ đang online.</p>
-      <StartButton className="btn solid lg" label="Tìm người lạ">Tìm người lạ</StartButton>
-      <RegionBar />
+      <ProfileCard />
+      <StartButton className="btn solid lg" label="Bắt đầu">Bắt đầu</StartButton>
       {last && (
         <button className="btn" onClick={() => onReview(last)}>Xem lại cuộc tám trước</button>
       )}

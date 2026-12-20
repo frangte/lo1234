@@ -34,6 +34,8 @@ type In struct {
 	Region string          `json:"region,omitempty"`
 	Same   bool            `json:"same,omitempty"`
 	Hide   bool            `json:"hide,omitempty"`
+	Name   string          `json:"name,omitempty"`
+	Gender string          `json:"gender,omitempty"`
 }
 
 // RegionWait is how long someone who prefers their own province waits before
@@ -214,6 +216,7 @@ func (h *Hub) find(c *Client, in *In) {
 	if region.Valid(in.Region) {
 		c.region, c.same = in.Region, in.Same
 	}
+	c.name, c.gender = cleanName(in.Name), cleanGender(in.Gender)
 	c.since = time.Now()
 	for i, w := range h.queue {
 		if !h.compatible(c, w, c.since) {
@@ -276,8 +279,40 @@ func (h *Hub) dequeue(c *Client) {
 func (h *Hub) match(a, b *Client) {
 	r := &Room{id: store.NewID(), a: a, b: b, start: time.Now(), keep: map[*Client]bool{}}
 	a.room, b.room = r, r
-	a.sendJSON(map[string]any{"t": "matched", "country": b.country, "region": shownRegion(b)})
-	b.sendJSON(map[string]any{"t": "matched", "country": a.country, "region": shownRegion(a)})
+	a.sendJSON(matched(b))
+	b.sendJSON(matched(a))
+}
+
+// matched is what someone learns about their new stranger: the profile the
+// stranger chose on their own device. None of it is stored.
+func matched(peer *Client) map[string]any {
+	return map[string]any{"t": "matched", "country": peer.country, "region": shownRegion(peer), "name": peer.name, "gender": peer.gender}
+}
+
+const maxNameRunes = 40
+
+// cleanName keeps a display name short and printable.
+func cleanName(s string) string {
+	var b strings.Builder
+	n := 0
+	for _, r := range strings.TrimSpace(s) {
+		if n == maxNameRunes {
+			break
+		}
+		if r < 0x20 || r == 0x7f || (r >= 0x200b && r <= 0x200f) || (r >= 0x202a && r <= 0x202e) {
+			continue
+		}
+		b.WriteRune(r)
+		n++
+	}
+	return strings.TrimSpace(b.String())
+}
+
+func cleanGender(s string) string {
+	if s == "nam" || s == "nu" {
+		return s
+	}
+	return ""
 }
 
 func shownRegion(c *Client) string {

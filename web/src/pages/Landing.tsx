@@ -25,7 +25,7 @@ const TOPICS: Topic[] = [
     q: 'Kể nghe coi',
     mood: 'cuoi',
     a: [
-      'dễ lắm: bấm Tìm người lạ là tui ghép bồ với một người ngẫu nhiên đang online',
+      'dễ lắm: bấm Bắt đầu là tui ghép bồ với một người ngẫu nhiên đang online',
       'hợp thì tám tiếp, chán thì rủ chơi game, hông hợp thì bấm Next qua người khác',
     ],
   },
@@ -152,7 +152,7 @@ export default function Landing() {
             <button key={t.q} className="lp-chip" onClick={() => ask(t)} disabled={typing}>{t.q}</button>
           ))}
           <span onMouseEnter={() => !typing && setMood('yeu')} onMouseLeave={() => !typing && setMood('vui')} style={{ display: 'contents' }}>
-            <StartButton className="lp-chip go" label="Tìm người lạ">Tìm người lạ</StartButton>
+            <StartButton className="lp-chip go" label="Bắt đầu">Bắt đầu</StartButton>
           </span>
         </div>
       </main>

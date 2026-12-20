@@ -12,7 +12,13 @@ import {
   randomId,
   saveFriends,
   saveLastChat,
+  type Profile,
+  loadProfile,
+  saveProfile,
+  loadNameLists,
+  saveNameLists,
 } from './storage'
+import { DEFAULT_NAMES, type NameLists, pickName } from './names'
 
 export type GameKind = 'ttt' | 'c4' | 'rps' | 'wyr'
 
@@ -28,6 +34,9 @@ export type State = {
   peerTyping: boolean
   peerCountry: string
   peerRegion: string
+  peerName: string
+  peerGender: 'nam' | 'nu' | ''
+  profile: Profile
   guess: string
   prefs: Prefs
   end: EndInfo | null
@@ -50,6 +59,9 @@ const initial = (): State => ({
   peerTyping: false,
   peerCountry: '',
   peerRegion: '',
+  peerName: '',
+  peerGender: '',
+  profile: loadProfile(),
   guess: '',
   prefs: loadPrefs(),
   end: null,
@@ -73,8 +85,12 @@ export function configure(opts: { wsUrl: () => string }) {
   wsURL = opts.wsUrl
 }
 
+/** http(s) base of the API, derived from the WebSocket URL ("wss://x/ws" -> "https://x"). */
+const apiBase = () => wsURL().replace(/^ws/, 'http').replace(/\/ws\/?$/, '')
+
 export class AloClient {
   state: State = initial()
+  private names: NameLists = loadNameLists<NameLists>() ?? DEFAULT_NAMES
   private ws: WebSocket | null = null
   private listeners = new Set<Listener>()
   private retry = 0
@@ -110,6 +126,8 @@ export class AloClient {
 
   connect() {
     if (this.ws) return
+    this.ensureProfile()
+    void this.loadNames()
     const ws = new WebSocket(`${wsURL()}?cid=${deviceId()}`)
     this.ws = ws
     ws.onopen = () => {
@@ -143,14 +161,51 @@ export class AloClient {
     if (this.state.status === 'chatting') saveLastChat(this.state.lines)
     this.set({
       status: 'searching', lines: [], end: null, peerTyping: false, keep: 'none',
-      game: null, gameInvite: null, peerCountry: '', peerRegion: '',
+      game: null, gameInvite: null, peerCountry: '', peerRegion: '', peerName: '', peerGender: '',
     })
     this.sendFind()
   }
 
   private sendFind() {
     const p = this.state.prefs
-    this.send({ t: 'find', region: p.region, same: p.same && !!p.region, hide: p.hide })
+    const me = this.state.profile
+    this.send({ t: 'find', region: p.region, same: p.same && !!p.region, hide: p.hide, name: me.name, gender: me.gender })
+  }
+
+  // ---------- profile (kept on this device only) ----------
+
+  private ensureProfile() {
+    if (!this.state.profile.name) this.setProfile({ name: pickName(this.names, this.state.profile.gender) })
+  }
+
+  /** Fetch the current name lists from the server; keep the cached/built-in ones if that fails. */
+  private async loadNames() {
+    try {
+      const r = await fetch(`${apiBase()}/api/names`)
+      if (!r.ok) return
+      const l = (await r.json()) as NameLists
+      if (!Array.isArray(l?.nam) || !Array.isArray(l?.nu) || !l.nam.length || !l.nu.length) return
+      this.names = l
+      saveNameLists(l)
+    } catch {
+      /* offline or old server: keep what we have */
+    }
+  }
+
+  setProfile(patch: Partial<Profile>) {
+    const profile = { ...this.state.profile, ...patch }
+    // Changing gender gives a name from that list.
+    if (patch.gender !== undefined && patch.gender !== this.state.profile.gender && patch.name === undefined) {
+      profile.name = pickName(this.names, profile.gender)
+    }
+    saveProfile(profile)
+    this.set({ profile })
+    if (this.state.status === 'searching') this.sendFind()
+  }
+
+  /** Roll a new random name. */
+  rerollName() {
+    this.setProfile({ name: pickName(this.names, this.state.profile.gender, this.state.profile.name) })
   }
 
   /** Change province preferences; a running search restarts with them. */
@@ -287,7 +342,10 @@ export class AloClient {
         break
       case 'matched':
         this.wantSearch = false
-        this.set({ status: 'chatting', peerCountry: m.country || '', peerRegion: m.region || '', lines: [] })
+        this.set({
+          status: 'chatting', peerCountry: m.country || '', peerRegion: m.region || '', lines: [],
+          peerName: typeof m.name === 'string' ? m.name : '', peerGender: m.gender === 'nam' || m.gender === 'nu' ? m.gender : '',
+        })
         break
       case 'msg':
         this.set({ peerTyping: false })

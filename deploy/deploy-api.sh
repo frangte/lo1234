@@ -207,6 +207,19 @@ SUDO=""; [ "\$(id -u)" = 0 ] || SUDO="sudo"
 \$SUDO install -m 755 /tmp/$BIN.new $REMOTE_DIR/$BIN.new && rm -f /tmp/$BIN.new
 [ -f $REMOTE_DIR/$BIN ] && \$SUDO cp $REMOTE_DIR/$BIN $REMOTE_DIR/$BIN.prev
 \$SUDO mv $REMOTE_DIR/$BIN.new $REMOTE_DIR/$BIN
+# IP -> province database (DB-IP "IP to City Lite", CC BY 4.0), refreshed monthly.
+GEO=$REMOTE_DIR/dbip-city-lite.mmdb
+if [ ! -s "\$GEO" ] || [ -n "\$(find "\$GEO" -mtime +32 2>/dev/null)" ]; then
+  for m in "\$(date +%Y-%m)" "\$(date -d '-1 month' +%Y-%m)"; do
+    if curl -fsSL --max-time 300 "https://download.db-ip.com/free/dbip-city-lite-\$m.mmdb.gz" -o /tmp/dbip.mmdb.gz; then
+      gunzip -f /tmp/dbip.mmdb.gz && \$SUDO install -m 644 /tmp/dbip.mmdb "\$GEO" && rm -f /tmp/dbip.mmdb && echo "  geo db \$m" && break
+    fi
+  done
+  [ -s "\$GEO" ] || echo "  ! could not download the geo db; province guessing from IP stays off" >&2
+fi
+if [ -s "\$GEO" ] && ! \$SUDO grep -q '^GEOIP_DB=' /etc/lo1234/api.env; then
+  echo "GEOIP_DB=\$GEO" | \$SUDO tee -a /etc/lo1234/api.env >/dev/null
+fi
 \$SUDO systemctl restart lo1234-api
 ADDR=\$(\$SUDO sed -n 's/^ADDR=//p' /etc/lo1234/api.env)
 for i in \$(seq 1 20); do

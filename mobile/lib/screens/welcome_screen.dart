@@ -19,7 +19,7 @@ class _Topic {
 
 const _topics = <_Topic>[
   _Topic('Kể nghe coi', Mood.cuoi, [
-    'dễ lắm: bấm Tìm người lạ là tui ghép bồ với một người ngẫu nhiên đang online',
+    'dễ lắm: bấm Bắt đầu là tui ghép bồ với một người ngẫu nhiên đang online',
     'hợp thì tám tiếp, chán thì rủ chơi game, hông hợp thì bấm Next qua người khác',
   ]),
   _Topic('Có an toàn hông?', Mood.nhay, [
@@ -226,12 +226,12 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                         runSpacing: 8,
                         children: [
                           for (final x in left) _Chip(label: x.q, onTap: _typing ? null : () => _ask(x)),
-                          if (!narrow) _Chip(label: 'Tìm người lạ', go: true, onTap: () => startChat(context, widget.client)),
+                          if (!narrow) _Chip(label: 'Bắt đầu', go: true, onTap: () => startChat(context, widget.client)),
                         ],
                       ),
                       if (narrow) ...[
                         const SizedBox(height: 8),
-                        _Chip(label: 'Tìm người lạ', go: true, big: true, onTap: () => startChat(context, widget.client)),
+                        _Chip(label: 'Bắt đầu', go: true, big: true, onTap: () => startChat(context, widget.client)),
                       ],
                       const SizedBox(height: 40),
                       // footer

@@ -8,7 +8,9 @@ import '../games/games.dart';
 import '../widgets/buttons.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/mascot.dart';
-import '../widgets/region.dart';
+import '../core/names.dart';
+import '../widgets/profile.dart';
+import '../widgets/wait_walk.dart';
 import '../widgets/sheet.dart';
 import '../widgets/theme_button.dart';
 import '../widgets/thread.dart';
@@ -193,15 +195,14 @@ class _ChatScreenState extends State<ChatScreen> {
       title = Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text('Người lạ'),
           Flexible(
             child: Text(
-              c.peerRegion.isNotEmpty ? ' · ${regionName(c.peerRegion)}' : ' ${flagEmoji(c.peerCountry)}',
+              c.peerName.isNotEmpty ? c.peerName : 'Người lạ',
               overflow: TextOverflow.ellipsis,
               maxLines: 1,
-              style: TextStyle(color: t.mut, fontWeight: FontWeight.w500),
             ),
           ),
+          if (c.peerRegion.isEmpty && c.peerCountry.isNotEmpty) Text(' ${flagEmoji(c.peerCountry)}'),
           if (inChat) ...[
             const SizedBox(width: 6),
             Semantics(
@@ -237,16 +238,16 @@ class _ChatScreenState extends State<ChatScreen> {
           const Mascot(mood: Mood.vui, size: 112, bob: true),
           const _H2('Sẵn sàng tám chưa bồ?'),
           const _P('Bấm cái là ghép với một người lạ đang online.'),
+          ProfileCard(client: c),
           const SizedBox(height: 4),
           AloButton(
-            label: 'Tìm người lạ',
+            label: 'Bắt đầu',
             solid: true,
             large: true,
             onPressed: () async {
               if (await ensureAge(context, c)) c.find();
             },
           ),
-          RegionBar(client: c),
         ]);
       case Status.searching:
         content = _Searching(client: c);
@@ -266,14 +267,16 @@ class _ChatScreenState extends State<ChatScreen> {
           top: SysLine(
             child: Text.rich(
               TextSpan(children: [
-                if (c.peerRegion.isNotEmpty) ...[
-                  const TextSpan(text: 'Đã ghép với một người lạ ở '),
+                const TextSpan(text: 'Đã ghép với '),
+                TextSpan(
+                  text: c.peerName.isNotEmpty ? c.peerName : 'một người lạ',
+                  style: TextStyle(color: t.fg, fontWeight: FontWeight.w600),
+                ),
+                if (c.peerGender.isNotEmpty || c.peerRegion.isNotEmpty)
                   TextSpan(
-                    text: regionName(c.peerRegion),
-                    style: TextStyle(color: t.fg, fontWeight: FontWeight.w600),
+                    text: ' · ${[genderName(c.peerGender), c.peerRegion.isEmpty ? '' : regionName(c.peerRegion)].where((x) => x.isNotEmpty).join(' · ')}',
                   ),
-                ] else
-                  TextSpan(text: 'Đã ghép với một người lạ ${flagEmoji(c.peerCountry)}'),
+                if (c.peerRegion.isEmpty && c.peerCountry.isNotEmpty) TextSpan(text: ' ${flagEmoji(c.peerCountry)}'),
                 const TextSpan(text: '\nChào hỏi đi bồ. Đừng chia sẻ số điện thoại hay địa chỉ nha.'),
               ]),
               textAlign: TextAlign.center,
@@ -479,10 +482,20 @@ class _SearchingState extends State<_Searching> {
     final region = c.prefs.region;
     final local = c.prefs.same && region.isNotEmpty;
     return _CenterBox(children: [
-      const Mascot(mood: Mood.ngacnhien, size: 112, bob: true),
+      const WaitWalk(size: 160),
       _H2(local ? 'Đang tìm người ở ${regionName(region)}…' : _searchLines[_i]),
       _P(local ? 'Hông có ai thì sau 10 giây sẽ tìm khắp nơi.' : 'Có người là ghép liền, bồ hổng cần làm gì hết.'),
-      RegionBar(client: c),
+      Text.rich(
+        TextSpan(children: [
+          const TextSpan(text: 'Bồ đang là '),
+          TextSpan(
+            text: profileLine(c.myName, c.myGender, c.prefs.hide ? '' : c.prefs.region),
+            style: TextStyle(color: Tokens.of(context).fg, fontWeight: FontWeight.w700),
+          ),
+        ]),
+        textAlign: TextAlign.center,
+        style: TextStyle(color: Tokens.of(context).mut, fontSize: 14),
+      ),
       Padding(
         padding: const EdgeInsets.only(top: 8),
         child: AloButton(label: 'Huỷ', onPressed: c.cancel),

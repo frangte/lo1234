@@ -19,3 +19,7 @@ export const regionName = (code: string) => REGIONS.find((r) => r.code === code)
 /** Lowercase, no diacritics: lets "da nang" or "đà nẵng" find "Đà Nẵng". */
 export const fold = (s: string) =>
   s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]/g, '')
+
+/** Provinces people can pick for now. The server still accepts all 34. */
+export const ACTIVE_REGIONS = ['hcm', 'hanoi']
+export const isActiveRegion = (code: string) => ACTIVE_REGIONS.includes(code)

@@ -294,3 +294,17 @@ input, textarea { font: inherit; color: inherit; }
 .region-list button { display: flex; justify-content: space-between; align-items: center; padding: 13px 2px; border-bottom: 1px solid var(--line); text-align: left; font-weight: 500; }
 .region-list button:last-child { border-bottom: 0; }
 .sheet { text-align: left; }
+
+/* ---------- profile ---------- */
+.profile { width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 10px; margin: 6px 0 4px; }
+.profile-name { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 14px; }
+.profile-name-row { display: flex; align-items: center; gap: 2px; }
+.profile-name-row b { font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 3px; }
+.seg button { height: 34px; border-radius: 9px; font-weight: 600; font-size: 14px; color: var(--mut); transition: background .15s, color .15s; }
+.seg button.on { background: var(--fg); color: var(--bg); }
+.profile-hint { margin: 0; font-size: 14px; text-align: center; }
+.profile-hint .link { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.profile-opts { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
+.wait-walk { margin-bottom: -8px; }
+.peer-name { display: inline-block; max-width: min(46vw, 260px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }

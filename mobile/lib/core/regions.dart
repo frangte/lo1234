@@ -86,3 +86,7 @@ String fold(String s) {
   }
   return b.toString();
 }
+
+/// Provinces people can pick for now. The server still accepts all 34.
+const activeRegions = ['hcm', 'hanoi'];
+bool isActiveRegion(String code) => activeRegions.contains(code);

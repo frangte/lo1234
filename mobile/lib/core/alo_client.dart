@@ -5,10 +5,12 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'models.dart';
+import 'names.dart';
 
 class AloClient extends ChangeNotifier {
   // ---- state (read-only for UI) ----
@@ -19,6 +21,10 @@ class AloClient extends ChangeNotifier {
   bool peerTyping = false;
   String peerCountry = '';
   String peerRegion = ''; // province code of the stranger ('' if hidden/unknown)
+  String peerName = ''; // display name the stranger picked
+  String peerGender = ''; // 'nam' | 'nu' | ''
+  String myName = ''; // my random display name, kept on this device only
+  String myGender = ''; // 'nam' | 'nu' | '' (not saying)
   String guess = ''; // province code guessed by the server from IP
   Prefs prefs = const Prefs();
   EndInfo? end;
@@ -37,6 +43,10 @@ class AloClient extends ChangeNotifier {
   static const _kAge = 'alo.age18';
   static const _kPrefs = 'alo.region';
   static const _kTheme = 'alo.theme';
+  static const _kProfile = 'alo.profile';
+  static const _kNames = 'alo.names';
+
+  Map<String, List<String>> _names = defaultNames;
 
   static final Random _rng = Random.secure();
 
@@ -102,6 +112,23 @@ class AloClient extends ChangeNotifier {
         }
       }
 
+      final rawProfile = sp.getString(_kProfile);
+      if (rawProfile != null && rawProfile.isNotEmpty) {
+        try {
+          final j = jsonDecode(rawProfile);
+          if (j is Map) {
+            final n = j['name'];
+            final g = j['gender'];
+            myName = n is String ? n : '';
+            myGender = g == 'nam' || g == 'nu' ? g as String : '';
+          }
+        } catch (_) {
+          /* bad stored profile: pick a new one */
+        }
+      }
+      final cached = _parseNames(sp.getString(_kNames));
+      if (cached != null) _names = cached;
+
       switch (sp.getString(_kTheme)) {
         case 'light':
           theme = AppTheme.light;
@@ -114,9 +141,61 @@ class AloClient extends ChangeNotifier {
       // Storage unavailable: run with an ephemeral id.
       if (_deviceId.isEmpty) _deviceId = _hex(16);
     }
+    if (myName.isEmpty) setProfile(name: pickName(_names, myGender));
     _notify();
     _connect();
+    unawaited(_loadNames());
   }
+
+  // ---------- profile (kept on this device only) ----------
+
+  /// http(s) base of the API, from the WebSocket URL ("wss://x/ws" -> "https://x").
+  String get _apiBase => wsUrl.replaceFirst(RegExp(r'^ws'), 'http').replaceFirst(RegExp(r'/ws/?$'), '');
+
+  static Map<String, List<String>>? _parseNames(String? raw) {
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final j = jsonDecode(raw);
+      if (j is! Map) return null;
+      List<String> list(Object? v) => v is List ? v.whereType<String>().where((s) => s.trim().isNotEmpty).toList() : <String>[];
+      final nam = list(j['nam']);
+      final nu = list(j['nu']);
+      if (nam.isEmpty || nu.isEmpty) return null;
+      return {'nam': nam, 'nu': nu};
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Fetch the current name lists; keep the cached/built-in ones if that fails.
+  Future<void> _loadNames() async {
+    try {
+      final r = await http.get(Uri.parse('$_apiBase/api/names')).timeout(const Duration(seconds: 8));
+      if (r.statusCode != 200) return;
+      final body = utf8.decode(r.bodyBytes);
+      final l = _parseNames(body);
+      if (l == null) return;
+      _names = l;
+      await _sp?.setString(_kNames, body);
+    } catch (_) {
+      /* offline or old server */
+    }
+  }
+
+  /// Change my name/gender. Changing gender alone picks a name from that list.
+  void setProfile({String? name, String? gender}) {
+    if (gender != null && gender != myGender && name == null) {
+      name = pickName(_names, gender);
+    }
+    myGender = gender ?? myGender;
+    myName = name ?? myName;
+    _sp?.setString(_kProfile, jsonEncode({'name': myName, 'gender': myGender}));
+    _notify();
+    if (status == Status.searching) _sendFind();
+  }
+
+  /// Roll a new random name.
+  void rerollName() => setProfile(name: pickName(_names, myGender, not: myName));
 
   // ---------- connection ----------
 
@@ -235,6 +314,8 @@ class AloClient extends ChangeNotifier {
     gameInvite = null;
     peerCountry = '';
     peerRegion = '';
+    peerName = '';
+    peerGender = '';
     _notify();
     _sendFind();
   }
@@ -245,6 +326,8 @@ class AloClient extends ChangeNotifier {
       'region': prefs.region,
       'same': prefs.same && prefs.region.isNotEmpty,
       'hide': prefs.hide,
+      'name': myName,
+      'gender': myGender,
     });
   }
 
@@ -364,6 +447,8 @@ class AloClient extends ChangeNotifier {
         status = Status.chatting;
         peerCountry = _str(m['country']);
         peerRegion = _str(m['region']);
+        peerName = _str(m['name']);
+        peerGender = const {'nam', 'nu'}.contains(m['gender']) ? m['gender'] as String : '';
         lines = [];
         _notify();
       case 'msg':

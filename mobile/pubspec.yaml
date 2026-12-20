@@ -13,6 +13,8 @@ dependencies:
   web_socket_channel: ^3.0.1
   shared_preferences: ^2.3.2
   flutter_svg: ^2.0.10
+  http: ^1.2.2
+  lottie: ^3.1.2
 
 dev_dependencies:
   flutter_test:
@@ -23,3 +25,4 @@ flutter:
   uses-material-design: true
   assets:
     - assets/mascot/
+    - assets/lottie/

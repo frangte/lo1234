@@ -155,8 +155,16 @@ class PrivacyScreen extends StatelessWidget {
         _Li('•', [
           ('Mã thiết bị ẩn danh và địa chỉ IP của người bị báo cáo, để không ghép lại hai người với nhau và chặn người vi phạm.', false)
         ]),
+        _Li('•', [
+          ('Không lưu tên, giới tính hay nơi ở', true),
+          (' bồ chọn. Server chỉ chuyển cho người lạ đang tám với bồ.', false),
+        ]),
+        _Li('•', [
+          ('Địa chỉ IP được dùng để đoán bồ ở tỉnh nào (chỉ để gợi ý, không lưu), nhờ dữ liệu IP Geolocation by DB-IP (db-ip.com).', false)
+        ]),
         _H3('Máy của bồ lưu gì?'),
         _Li('•', [('Mã thiết bị ẩn danh.', false)]),
+        _Li('•', [('Tên ngẫu nhiên, giới tính và nơi ở bồ chọn.', false)]),
         _Li('•', [('Cuộc tám gần nhất, trong 1 ngày.', false)]),
         _P('Xoá dữ liệu app là xoá sạch mọi thứ trên máy.'),
       ],

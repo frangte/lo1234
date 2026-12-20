@@ -24,6 +24,8 @@ const K = {
   friends: 'alo.friends',
   last: 'alo.lastchat',
   prefs: 'alo.region',
+  profile: 'alo.profile',
+  names: 'alo.names',
 }
 
 const DAY = 24 * 60 * 60 * 1000
@@ -125,3 +127,12 @@ export const clearLastChat = () => kv.removeItem(K.last)
 export type Prefs = { region: string; same: boolean; hide: boolean }
 export const loadPrefs = (): Prefs => ({ region: '', same: false, hide: false, ...read<Partial<Prefs>>(K.prefs, {}) })
 export const savePrefs = (p: Prefs) => write(K.prefs, p)
+
+/** Who I am to strangers. Lives only on this device; sent with each "find" and never stored by the server. */
+export type Profile = { name: string; gender: 'nam' | 'nu' | '' }
+export const loadProfile = (): Profile => ({ name: '', gender: '', ...read<Partial<Profile>>(K.profile, {}) })
+export const saveProfile = (p: Profile) => write(K.profile, p)
+
+/** Last name lists fetched from the server. */
+export const loadNameLists = <T>(): T | null => read<T | null>(K.names, null)
+export const saveNameLists = (l: unknown) => write(K.names, l)

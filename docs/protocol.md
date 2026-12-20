@@ -8,7 +8,7 @@ Mỗi frame là JSON, có field `t` là loại tin.
 | t | field | ý nghĩa |
 |---|---|---|
 | `hello` | `pairs: string[]` | gửi sau khi kết nối: danh sách mã cặp bạn bè đang lưu trên máy |
-| `find` | `region?, same?, hide?` | tìm người lạ. Nếu đang chat thì kết thúc cuộc cũ (= Next). `region` là mã tỉnh (34 tỉnh, xem `backend/internal/region`), `same` = ưu tiên cùng tỉnh (sau 10 giây sẽ ghép với bất kỳ ai), `hide` = không cho người lạ thấy tỉnh của mình. Gửi lại `find` khi đang tìm để đổi tuỳ chọn |
+| `find` | `region?, same?, hide?, name?, gender?` | tìm người lạ. `name` (tối đa 40 ký tự) và `gender` (`nam` / `nu` / rỗng) là hồ sơ chọn trên máy, server chỉ chuyển cho người lạ, không lưu. Nếu đang chat thì kết thúc cuộc cũ (= Next). `region` là mã tỉnh (34 tỉnh, xem `backend/internal/region`), `same` = ưu tiên cùng tỉnh (sau 10 giây sẽ ghép với bất kỳ ai), `hide` = không cho người lạ thấy tỉnh của mình. Gửi lại `find` khi đang tìm để đổi tuỳ chọn |
 | `cancel` | | thôi tìm |
 | `leave` | | rời cuộc tám |
 | `msg` | `text` | gửi tin |
@@ -31,7 +31,7 @@ Mỗi frame là JSON, có field `t` là loại tin.
 | `welcome` | `online, guess` | `guess` là mã tỉnh đoán từ IP qua header Cloudflare `CF-Region` (có thể rỗng) |
 | `online` | `n` | cập nhật số người online mỗi 15 giây |
 | `searching` | | đang ở trong hàng đợi |
-| `matched` | `country, region` | đã ghép được. `region` là mã tỉnh của người lạ, rỗng nếu họ ẩn hoặc chưa chọn |
+| `matched` | `country, region, name, gender` | đã ghép được. `region` là mã tỉnh của người lạ, rỗng nếu họ ẩn hoặc chưa chọn. `name`, `gender`: hồ sơ người lạ tự chọn |
 | `msg` | `text, ts` | |
 | `typing` | `on` | |
 | `ended` | `reason: skip\|leave\|disconnect\|report, by: you\|peer` | người bị báo cáo chỉ nhận `leave` |
@@ -51,3 +51,7 @@ Mỗi frame là JSON, có field `t` là loại tin.
 | `dm_typing` | `pair, on` | |
 | `unpaired` | `pair` | cặp đã bị huỷ hoặc hết hạn, xoá ở máy |
 | `replaced` | | cùng device mở ở tab khác |
+
+## HTTP
+
+- `GET /api/names` → `{"nam": [...], "nu": [...]}`: danh sách tên ngẫu nhiên. Sửa ở `backend/internal/names/names.json` (hoặc đặt `NAMES_FILE` trỏ tới file khác).

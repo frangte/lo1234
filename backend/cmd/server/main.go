@@ -10,7 +10,9 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nakhoa/alo1234/backend/internal/geo"
 	"github.com/nakhoa/alo1234/backend/internal/hub"
+	"github.com/nakhoa/alo1234/backend/internal/names"
 	"github.com/nakhoa/alo1234/backend/internal/store"
 )
 
@@ -36,6 +38,16 @@ func main() {
 	}
 	h := hub.New(st)
 
+	// Optional IP→city database (DB-IP "IP to City Lite", MMDB format) for guessing the province.
+	geoDB, err := geo.Open(os.Getenv("GEOIP_DB"))
+	if err != nil {
+		log.Printf("geo: %v (province guessing from IP is off)", err)
+	}
+	nameLists, err := names.Load(os.Getenv("NAMES_FILE"))
+	if err != nil {
+		log.Fatalf("names: %v", err)
+	}
+
 	var origins []string
 	if o := os.Getenv("ALLOWED_ORIGINS"); o != "" {
 		for _, s := range strings.Split(o, ",") {
@@ -44,7 +56,8 @@ func main() {
 	}
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("/ws", h.Handler(hub.Options{AllowedOrigins: origins, TrustProxy: os.Getenv("TRUST_PROXY") == "1"}))
+	mux.HandleFunc("/ws", h.Handler(hub.Options{AllowedOrigins: origins, TrustProxy: os.Getenv("TRUST_PROXY") == "1", Geo: geoDB}))
+	mux.HandleFunc("/api/names", nameLists.Handler())
 	mux.HandleFunc("/api/health", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]string{"status": "ok", "version": version})
 	})
