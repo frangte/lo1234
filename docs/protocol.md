@@ -55,3 +55,11 @@ Mỗi frame là JSON, có field `t` là loại tin.
 ## HTTP
 
 - `GET /api/names` → `{"nam": [...], "nu": [...]}`: danh sách tên ngẫu nhiên. Sửa ở `backend/internal/names/names.json` (hoặc đặt `NAMES_FILE` trỏ tới file khác).
+
+## Game mới
+
+| game | move | state |
+|---|---|---|
+| `noitu` (Nối từ) | `{word}` từ 2 tiếng, `{giveup:true}` chịu thua, `{next:true}` ván mới | `words, by, need, count, turn, winner, score, round, you`. Lỗi: `word_format`, `word_chain`, `word_used` (gửi qua `game_error`) |
+| `doanso` (Đoán số 1–100) | `{n}`, `{next:true}` | `lo, hi, guesses[{by,n,hint}], turn, winner, score, round, you`, `secret` chỉ có khi đã trúng |
+| `nhanh` (Ai nhanh hơn) | `{round, ms}` hoặc `{round, early:true}` | `round, delay` (ms chờ trước khi bấm), `tapped, peerTapped, last{ms,winner}, score, target, winner, you`. Ai đủ 3 điểm thắng |

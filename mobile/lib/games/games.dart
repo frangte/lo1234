@@ -1,8 +1,11 @@
 // CONTRACT for game widgets. Agent "games" implements; agent "ui" only uses these names.
 // Port 1:1 of web/src/components/games/Games.tsx.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../core/alo_client.dart';
 import '../core/models.dart';
+import '../core/sounds.dart';
 
 // ---------------------------------------------------------------------------
 // Game catalogue
@@ -21,6 +24,9 @@ const List<_GameInfo> _games = [
   _GameInfo('c4', 'Thả 4', 'Thả quân, nối 4 viên', Icons.circle_outlined),
   _GameInfo('rps', 'Oẳn tù tì', 'Búa, bao, kéo. Ra cùng lúc', Icons.back_hand_outlined),
   _GameInfo('wyr', 'Bạn chọn cái nào?', 'Xem hai bồ hợp nhau cỡ nào', Icons.balance),
+  _GameInfo('noitu', 'Nối từ', 'Tiếng cuối của từ trước là tiếng đầu từ sau', Icons.link),
+  _GameInfo('doanso', 'Đoán số', 'Số bí mật từ 1 tới 100, ai trúng trước thắng', Icons.tag),
+  _GameInfo('nhanh', 'Ai nhanh hơn', 'Màn hình xanh là bấm liền, 3 điểm thắng', Icons.bolt),
 ];
 
 /// Vietnamese display name: ttt→"Cờ ca-rô", c4→"Thả 4", rps→"Oẳn tù tì", wyr→"Bạn chọn cái nào?"
@@ -71,6 +77,16 @@ String gameStatus(String kind, Map<String, dynamic> s) {
     if (winner == you) return 'Bồ thắng rồi 🏆';
     if (winner >= 0) return 'Bồ thua mất tiêu';
     return _int(s['turn']) == you ? 'Tới lượt bồ' : 'Người lạ đang nghĩ…';
+  }
+  if (kind == 'noitu' || kind == 'doanso') {
+    final winner = _int(s['winner']);
+    if (winner >= 0) return winner == you ? 'Bồ thắng ván này 🏆' : 'Người lạ thắng ván này';
+    return _int(s['turn']) == you ? 'Tới lượt bồ' : 'Người lạ đang nghĩ…';
+  }
+  if (kind == 'nhanh') {
+    final winner = _int(s['winner']);
+    if (winner >= 0) return winner == you ? 'Bồ nhanh hơn 🏆' : 'Người lạ nhanh hơn';
+    return '${_intAt(s['score'], you)} : ${_intAt(s['score'], 1 - you)} · ván ${_int(s['round'], 1)}';
   }
   final myChoice = _str(s['myChoice']);
   if (kind == 'rps') {
@@ -196,6 +212,12 @@ class GameBoard extends StatelessWidget {
         return _RockPaper(client: client, s: s);
       case 'wyr':
         return _WouldRather(client: client, s: s);
+      case 'noitu':
+        return _NoiTu(client: client, s: s);
+      case 'doanso':
+        return _DoanSo(client: client, s: s);
+      case 'nhanh':
+        return _Nhanh(client: client, s: s);
       default:
         return const SizedBox.shrink();
     }
@@ -783,6 +805,428 @@ class _WyrOption extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+// ---- shared bits for the newer games -----------------------------------------
+
+class _Score extends StatelessWidget {
+  final Map<String, dynamic> s;
+  const _Score({required this.s});
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = _ink(context);
+    final you = _int(s['you'], 0);
+    Widget col(int v, String label) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('$v', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w700, letterSpacing: -0.6, color: ink, height: 1.1)),
+            Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: _mut(context))),
+          ],
+        );
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 14),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          col(_intAt(s['score'], you), 'Bồ'),
+          const SizedBox(width: 28),
+          Text(':', style: TextStyle(fontSize: 20, color: _mut(context))),
+          const SizedBox(width: 28),
+          col(_intAt(s['score'], 1 - you), 'Người lạ'),
+        ],
+      ),
+    );
+  }
+}
+
+class _SolidButton extends StatelessWidget {
+  final String label;
+  final VoidCallback? onPressed;
+  const _SolidButton(this.label, this.onPressed);
+
+  @override
+  Widget build(BuildContext context) => FilledButton(
+        style: FilledButton.styleFrom(
+          backgroundColor: _ink(context),
+          foregroundColor: _bg(context),
+          disabledBackgroundColor: _soft(context),
+          minimumSize: const Size(0, 44),
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+        ),
+        onPressed: onPressed,
+        child: Text(label),
+      );
+}
+
+class _NextRound extends StatelessWidget {
+  final AloClient client;
+  final Map<String, dynamic> s;
+  const _NextRound({required this.client, required this.s});
+
+  @override
+  Widget build(BuildContext context) {
+    if (_int(s['winner']) < 0) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Center(child: _SolidButton('Ván mới', () => client.move({'next': true}))),
+    );
+  }
+}
+
+InputDecoration _inputDeco(BuildContext context, String hint) => InputDecoration(
+      hintText: hint,
+      isDense: true,
+      filled: true,
+      fillColor: _soft(context),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: _line(context))),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: _line(context))),
+    );
+
+// ---- Nối từ ------------------------------------------------------------------
+
+class _NoiTu extends StatefulWidget {
+  final AloClient client;
+  final Map<String, dynamic> s;
+  const _NoiTu({required this.client, required this.s});
+
+  @override
+  State<_NoiTu> createState() => _NoiTuState();
+}
+
+class _NoiTuState extends State<_NoiTu> {
+  final _ctrl = TextEditingController();
+  String _seed = '';
+
+  bool get _myTurn => _int(widget.s['winner']) == -1 && _int(widget.s['turn']) == _int(widget.s['you'], 0);
+
+  void _syncField() {
+    final seed = _myTurn ? '${_str(widget.s['need'])} ' : '';
+    final key = '$seed|${_list(widget.s['words']).length}|${_int(widget.s['round'])}';
+    if (key != _seed) {
+      _seed = key;
+      _ctrl.text = seed;
+      _ctrl.selection = TextSelection.collapsed(offset: seed.length);
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _send() {
+    if (_ctrl.text.trim().split(RegExp(r'\s+')).length == 2) widget.client.move({'word': _ctrl.text});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _syncField();
+    final s = widget.s;
+    final you = _int(s['you'], 0);
+    final words = _list(s['words']);
+    final by = _list(s['by']);
+    final winner = _int(s['winner']);
+    final ink = _ink(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Score(s: s),
+        _Banner(text: gameStatus('noitu', s), mine: _myTurn),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 220),
+          child: ListView.separated(
+            shrinkWrap: true,
+            reverse: true,
+            itemCount: words.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 6),
+            itemBuilder: (context, j) {
+              final i = words.length - 1 - j;
+              final who = i < by.length ? _int(by[i]) : -1;
+              final mine = who == you;
+              return Align(
+                alignment: who == -1 ? Alignment.center : (mine ? Alignment.centerRight : Alignment.centerLeft),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: who == -1 ? Colors.transparent : (mine ? ink : _soft(context)),
+                    border: who == -1 ? Border.all(color: _line(context)) : null,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Text(
+                    _str(words[i]),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: who == -1 ? _mut(context) : (mine ? _bg(context) : ink),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        _Hint(
+          winner >= 0 ? 'Nối được ${_int(s['count'], 0)} từ' : 'Từ tiếp theo bắt đầu bằng “${_str(s['need'])}”',
+          padding: const EdgeInsets.only(top: 8, bottom: 10),
+        ),
+        if (winner == -1)
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _ctrl,
+                  enabled: _myTurn,
+                  maxLength: 20,
+                  textInputAction: TextInputAction.send,
+                  onSubmitted: (_) => _send(),
+                  decoration: _inputDeco(context, _myTurn ? '' : 'Chờ người lạ…').copyWith(counterText: ''),
+                ),
+              ),
+              const SizedBox(width: 8),
+              _SolidButton('Nối', _myTurn ? _send : null),
+              const SizedBox(width: 6),
+              OutlinedButton(
+                onPressed: _myTurn ? () => widget.client.move({'giveup': true}) : null,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 44),
+                  foregroundColor: ink,
+                  side: BorderSide(color: _line(context)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                child: const Text('Chịu'),
+              ),
+            ],
+          ),
+        _NextRound(client: widget.client, s: s),
+      ],
+    );
+  }
+}
+
+// ---- Đoán số -----------------------------------------------------------------
+
+class _DoanSo extends StatefulWidget {
+  final AloClient client;
+  final Map<String, dynamic> s;
+  const _DoanSo({required this.client, required this.s});
+
+  @override
+  State<_DoanSo> createState() => _DoanSoState();
+}
+
+class _DoanSoState extends State<_DoanSo> {
+  final _ctrl = TextEditingController();
+  String _key = '';
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.s;
+    final you = _int(s['you'], 0);
+    final lo = _int(s['lo'], 1);
+    final hi = _int(s['hi'], 100);
+    final winner = _int(s['winner']);
+    final guesses = _list(s['guesses']);
+    final myTurn = winner == -1 && _int(s['turn']) == you;
+    final key = '${guesses.length}|${_int(s['round'])}';
+    if (key != _key) {
+      _key = key;
+      _ctrl.clear();
+    }
+    final ink = _ink(context);
+    final n = int.tryParse(_ctrl.text);
+    final ok = n != null && n >= lo && n <= hi;
+    String hint(String h) => h == 'up' ? 'lớn hơn ▲' : (h == 'down' ? 'nhỏ hơn ▼' : 'trúng 🎯');
+    final big = TextStyle(fontSize: 40, fontWeight: FontWeight.w800, letterSpacing: -0.8, color: ink);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Score(s: s),
+        _Banner(text: gameStatus('doanso', s), mine: myTurn),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: winner >= 0
+                ? [Text('${_int(s['secret'], 0)}', style: big)]
+                : [
+                    Text('$lo', style: big),
+                    const SizedBox(width: 12),
+                    Text('tới', style: TextStyle(color: _mut(context))),
+                    const SizedBox(width: 12),
+                    Text('$hi', style: big),
+                  ],
+          ),
+        ),
+        if (winner == -1)
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _ctrl,
+                  enabled: myTurn,
+                  keyboardType: TextInputType.number,
+                  maxLength: 3,
+                  onChanged: (_) => setState(() {}),
+                  onSubmitted: (_) {
+                    if (ok) widget.client.move({'n': n});
+                  },
+                  decoration: _inputDeco(context, myTurn ? '$lo – $hi' : 'Chờ người lạ…').copyWith(counterText: ''),
+                ),
+              ),
+              const SizedBox(width: 8),
+              _SolidButton('Đoán', myTurn && ok ? () => widget.client.move({'n': n}) : null),
+            ],
+          ),
+        const SizedBox(height: 12),
+        for (final g in guesses.reversed.take(8))
+          Builder(builder: (context) {
+            final m = _map(g);
+            final mine = _int(m['by']) == you;
+            return Container(
+              margin: const EdgeInsets.only(bottom: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(color: mine ? _soft(context) : null, borderRadius: BorderRadius.circular(10)),
+              child: Row(
+                children: [
+                  SizedBox(width: 80, child: Text(mine ? 'Bồ' : 'Người lạ', style: const TextStyle(fontSize: 14))),
+                  SizedBox(width: 48, child: Text('${_int(m['n'], 0)}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700))),
+                  Text(hint(_str(m['hint'])), style: TextStyle(fontSize: 14, color: _mut(context))),
+                ],
+              ),
+            );
+          }),
+        _NextRound(client: widget.client, s: s),
+      ],
+    );
+  }
+}
+
+// ---- Ai nhanh hơn --------------------------------------------------------------
+
+class _Nhanh extends StatefulWidget {
+  final AloClient client;
+  final Map<String, dynamic> s;
+  const _Nhanh({required this.client, required this.s});
+
+  @override
+  State<_Nhanh> createState() => _NhanhState();
+}
+
+class _NhanhState extends State<_Nhanh> {
+  String _phase = 'wait'; // wait | go | sent
+  int _round = -1;
+  Timer? _timer;
+  final _watch = Stopwatch();
+
+  void _arm() {
+    final s = widget.s;
+    final round = _int(s['round'], 0);
+    if (round == _round) return;
+    _round = round;
+    _timer?.cancel();
+    if (_int(s['winner']) >= 0) return;
+    if (s['tapped'] == true) {
+      _phase = 'sent';
+      return;
+    }
+    _phase = 'wait';
+    _timer = Timer(Duration(milliseconds: _int(s['delay'], 2500)), () {
+      if (!mounted) return;
+      _watch
+        ..reset()
+        ..start();
+      setState(() => _phase = 'go');
+      if (widget.client.sound) unawaited(Sounds.play('go'));
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _tap() {
+    if (_phase == 'sent' || _int(widget.s['winner']) >= 0) return;
+    final round = _int(widget.s['round'], 0);
+    if (_phase == 'wait') {
+      _timer?.cancel();
+      widget.client.move({'round': round, 'early': true});
+    } else {
+      widget.client.move({'round': round, 'ms': _watch.elapsedMilliseconds});
+    }
+    setState(() => _phase = 'sent');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _arm();
+    final s = widget.s;
+    final you = _int(s['you'], 0);
+    final winner = _int(s['winner']);
+    final last = s['last'] == null ? null : _map(s['last']);
+    final ink = _ink(context);
+    String ms(int x) => x < 0 ? 'bấm sớm' : '$x ms';
+    final go = _phase == 'go';
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Score(s: s),
+        if (winner >= 0)
+          _Banner(text: gameStatus('nhanh', s), mine: true)
+        else
+          Listener(
+            onPointerDown: (_) => _tap(),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 80),
+              height: 180,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: go ? const Color(0xFF1FB954) : (_phase == 'sent' ? _soft(context) : _line(context)),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                go ? 'BẤM!' : (_phase == 'wait' ? 'Chờ màu xanh…' : (s['peerTapped'] == true ? '…' : 'Chờ người lạ…')),
+                style: TextStyle(
+                  fontSize: _phase == 'sent' ? 16 : 22,
+                  fontWeight: _phase == 'sent' ? FontWeight.w600 : FontWeight.w800,
+                  color: go ? Colors.white : (_phase == 'sent' ? _mut(context) : ink),
+                ),
+              ),
+            ),
+          ),
+        if (last != null)
+          _Reveal(children: [
+            Text('Ván trước', style: TextStyle(color: _mut(context))),
+            const SizedBox(height: 2),
+            Text.rich(TextSpan(children: [
+              TextSpan(text: 'Bồ ${ms(_intAt(last['ms'], you))} · Người lạ ${ms(_intAt(last['ms'], 1 - you))} · '),
+              TextSpan(
+                text: _int(last['winner']) == 2 ? 'Hoà' : (_int(last['winner']) == you ? 'Bồ thắng' : 'Bồ thua'),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ])),
+          ]),
+        _Rematch(client: widget.client, kind: 'nhanh', s: s),
+      ],
     );
   }
 }

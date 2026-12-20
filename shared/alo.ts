@@ -20,7 +20,7 @@ import {
 } from './storage'
 import { DEFAULT_NAMES, type NameLists, isAvatar, pickAvatar, pickName } from './names'
 
-export type GameKind = 'ttt' | 'c4' | 'rps' | 'wyr'
+export type GameKind = 'ttt' | 'c4' | 'rps' | 'wyr' | 'noitu' | 'doanso' | 'nhanh'
 
 export type Status = 'connecting' | 'idle' | 'searching' | 'chatting' | 'ended' | 'banned'
 
@@ -82,10 +82,33 @@ let wsURL = (): string => {
   return `${loc.protocol === 'https:' ? 'wss:' : 'ws:'}//${loc.host}/ws`
 }
 
-export type Sound = 'match' | 'msg'
+export type Sound = 'match' | 'msg' | 'tap' | 'turn' | 'win' | 'lose' | 'reveal' | 'invite' | 'go'
 let onSound: (s: Sound) => void = () => {}
 
 /** Point the client at a server, e.g. configure({ wsUrl: () => 'wss://lo1234.vn/ws' }), and/or hook up sounds. */
+/** Which sound a new game state deserves, comparing it with the previous one. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function gameSound(kind: GameKind, prev: any, next: any): Sound | null {
+  const you = next.you
+  const over = (w: unknown) => typeof w === 'number' && w >= 0
+  if ('winner' in next && over(next.winner) && !(prev && prev.winner === next.winner)) {
+    return next.winner === 2 ? 'reveal' : next.winner === you ? 'win' : 'lose'
+  }
+  if ((kind === 'rps' || kind === 'wyr' || kind === 'nhanh') && next.last && JSON.stringify(next.last) !== JSON.stringify(prev?.last)) {
+    if (kind === 'wyr') return 'reveal'
+    return next.last.winner === 2 ? 'reveal' : next.last.winner === you ? 'win' : 'lose'
+  }
+  if ('turn' in next && next.turn === you && !over(next.winner) && (!prev || prev.turn !== you || over(prev.winner))) return 'turn'
+  return null
+}
+
+/** Messages for the game errors a player can cause. */
+const GAME_ERRORS: Record<string, string> = {
+  word_format: 'Phải là từ có đúng 2 tiếng nha',
+  word_chain: 'Phải bắt đầu bằng tiếng cuối của từ trước',
+  word_used: 'Từ này nói rồi, nghĩ từ khác đi',
+}
+
 export function configure(opts: { wsUrl?: () => string; onSound?: (s: Sound) => void }) {
   if (opts.wsUrl) wsURL = opts.wsUrl
   if (opts.onSound) onSound = opts.onSound
@@ -270,6 +293,7 @@ export class AloClient {
   }
   move(data: Record<string, unknown>) {
     this.send({ t: 'game_move', data })
+    onSound('tap')
   }
   quitGame() {
     this.send({ t: 'game_quit' })
@@ -398,13 +422,22 @@ export class AloClient {
         break
       case 'game_invite':
         this.set({ gameInvite: { game: m.game, from: 'peer' }, game: null })
+        onSound('invite')
         break
       case 'game_declined':
         if (this.state.gameInvite?.from === 'me') this.toast('Người lạ chưa muốn chơi 🥲')
         this.set({ gameInvite: null })
         break
-      case 'game_state':
+      case 'game_state': {
+        const g = this.state.game
+        const prev = g && g.kind === m.game ? g.state : null
+        const snd = gameSound(m.game, prev, m.state)
         this.set({ gameInvite: null, game: { kind: m.game, state: m.state } })
+        if (snd) onSound(snd)
+        break
+      }
+      case 'game_error':
+        if (GAME_ERRORS[m.error]) this.toast(GAME_ERRORS[m.error])
         break
       case 'game_end':
         if (m.by === 'peer') this.toast('Người lạ thoát game rồi')

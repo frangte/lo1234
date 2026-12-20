@@ -387,7 +387,10 @@ class AloClient extends ChangeNotifier {
   void inviteGame(String kind) => _send({'t': 'game_invite', 'game': kind}); // 'ttt'|'c4'|'rps'|'wyr'
   void acceptGame() => _send({'t': 'game_accept'});
   void declineGame() => _send({'t': 'game_decline'});
-  void move(Map<String, dynamic> data) => _send({'t': 'game_move', 'data': data}); // {cell}|{col}|{choice}
+  void move(Map<String, dynamic> data) {
+    _send({'t': 'game_move', 'data': data});
+    if (sound) unawaited(Sounds.play('tap'));
+  }
   void quitGame() => _send({'t': 'game_quit'});
 
   // ---- settings ----
@@ -520,6 +523,7 @@ class AloClient extends ChangeNotifier {
         gameInvite = GameInvite(_str(m['game']), 'peer');
         game = null;
         _notify();
+        if (sound) unawaited(Sounds.play('invite'));
       case 'game_declined':
         final mine = gameInvite?.from == 'me';
         gameInvite = null;
@@ -530,12 +534,21 @@ class AloClient extends ChangeNotifier {
         }
       case 'game_state':
         final st = m['state'];
+        final kind = _str(m['game']);
+        final prev = game?.kind == kind ? game?.state : null;
         gameInvite = null;
-        game = GameState(
-          _str(m['game']),
-          st is Map ? Map<String, dynamic>.from(st) : <String, dynamic>{},
-        );
+        game = GameState(kind, st is Map ? Map<String, dynamic>.from(st) : <String, dynamic>{});
         _notify();
+        final snd = gameSound(kind, prev, game!.state);
+        if (sound && snd != null) unawaited(Sounds.play(snd));
+      case 'game_error':
+        const errors = {
+          'word_format': 'Phải là từ có đúng 2 tiếng nha',
+          'word_chain': 'Phải bắt đầu bằng tiếng cuối của từ trước',
+          'word_used': 'Từ này nói rồi, nghĩ từ khác đi',
+        };
+        final msg = errors[_str(m['error'])];
+        if (msg != null) _showToast(msg);
       case 'game_end':
         game = null;
         if (m['by'] == 'peer') {

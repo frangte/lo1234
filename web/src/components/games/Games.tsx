@@ -1,5 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { Circle, Grid3x3, Hand, Scale, X } from 'lucide-react'
+import { Circle, Grid3x3, Hand, Hash, Link2, Scale, X, Zap } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { playSound } from '../../lib/sound'
 import { alo, type GameKind } from '../../lib/alo'
 
 export const GAMES: { kind: GameKind; name: string; desc: string; icon: React.ReactNode }[] = [
@@ -7,6 +9,9 @@ export const GAMES: { kind: GameKind; name: string; desc: string; icon: React.Re
   { kind: 'c4', name: 'Thả 4', desc: 'Thả quân, nối 4 viên', icon: <Circle size={22} /> },
   { kind: 'rps', name: 'Oẳn tù tì', desc: 'Búa, bao, kéo. Ra cùng lúc', icon: <Hand size={22} /> },
   { kind: 'wyr', name: 'Bạn chọn cái nào?', desc: 'Xem hai bồ hợp nhau cỡ nào', icon: <Scale size={22} /> },
+  { kind: 'noitu', name: 'Nối từ', desc: 'Tiếng cuối của từ trước là tiếng đầu từ sau', icon: <Link2 size={22} /> },
+  { kind: 'doanso', name: 'Đoán số', desc: 'Số bí mật từ 1 tới 100, ai trúng trước thắng', icon: <Hash size={22} /> },
+  { kind: 'nhanh', name: 'Ai nhanh hơn', desc: 'Màn hình xanh là bấm liền, 3 điểm thắng', icon: <Zap size={22} /> },
 ]
 
 export const gameName = (k: GameKind) => GAMES.find((g) => g.kind === k)?.name ?? k
@@ -18,6 +23,14 @@ export function gameStatus(kind: GameKind, s: any): string {
     if (s.winner === s.you) return 'Bồ thắng rồi 🏆'
     if (s.winner >= 0) return 'Bồ thua mất tiêu'
     return s.turn === s.you ? 'Tới lượt bồ' : 'Người lạ đang nghĩ…'
+  }
+  if (kind === 'noitu' || kind === 'doanso') {
+    if (s.winner >= 0) return s.winner === s.you ? 'Bồ thắng ván này 🏆' : 'Người lạ thắng ván này'
+    return s.turn === s.you ? 'Tới lượt bồ' : 'Người lạ đang nghĩ…'
+  }
+  if (kind === 'nhanh') {
+    if (s.winner >= 0) return s.winner === s.you ? 'Bồ nhanh hơn 🏆' : 'Người lạ nhanh hơn'
+    return `${s.score[s.you]} : ${s.score[1 - s.you]} · ván ${s.round}`
   }
   if (kind === 'rps') return `${s.score[s.you]} : ${s.score[1 - s.you]} · ${s.myChoice ? 'chờ người lạ' : 'tới bồ ra tay'}`
   return s.myChoice ? 'Chờ người lạ chọn…' : `Câu ${s.num} · tới bồ chọn`
@@ -53,6 +66,9 @@ export function GameBoard({ kind, state }: { kind: GameKind; state: any }) {
       {kind === 'c4' && <ConnectFour s={state} />}
       {kind === 'rps' && <RockPaper s={state} />}
       {kind === 'wyr' && <WouldRather s={state} />}
+      {kind === 'noitu' && <NoiTu s={state} />}
+      {kind === 'doanso' && <DoanSo s={state} />}
+      {kind === 'nhanh' && <Nhanh s={state} />}
     </>
   )
 }
@@ -177,6 +193,139 @@ function WouldRather({ s }: { s: any }) {
           <p className="mut">Người lạ: {last.choices[1 - s.you] === 'a' ? last.q.a : last.q.b}</p>
         </div>
       )}
+    </>
+  )
+}
+
+function Score({ s }: { s: any }) {
+  return (
+    <div className="score">
+      <div>{s.score[s.you]}<small>Bồ</small></div>
+      <div className="mut" style={{ fontSize: 20 }}>:</div>
+      <div>{s.score[1 - s.you]}<small>Người lạ</small></div>
+    </div>
+  )
+}
+
+function NextRound({ s, label = 'Ván mới' }: { s: any; label?: string }) {
+  if (s.winner < 0) return null
+  return (
+    <div style={{ display: 'flex', justifyContent: 'center', marginTop: 14 }}>
+      <button className="btn solid" onClick={() => alo.move({ next: true })}>{label}</button>
+    </div>
+  )
+}
+
+function NoiTu({ s }: { s: any }) {
+  const myTurn = s.winner === -1 && s.turn === s.you
+  const [word, setWord] = useState('')
+  const list = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    setWord(myTurn ? `${s.need} ` : '')
+  }, [myTurn, s.need])
+  useEffect(() => {
+    list.current?.scrollTo({ top: list.current.scrollHeight, behavior: 'smooth' })
+  }, [s.words.length])
+  const send = () => {
+    if (word.trim().split(/\s+/).length === 2) alo.move({ word })
+  }
+  return (
+    <>
+      <Score s={s} />
+      <div className={`turn ${myTurn ? 'mine' : ''}`}>{gameStatus('noitu', s)}</div>
+      <div className="noitu" ref={list}>
+        {s.words.map((w: string, i: number) => (
+          <div key={i} className={`nt ${s.by[i] === -1 ? 'start' : s.by[i] === s.you ? 'me' : 'them'}`}>{w}</div>
+        ))}
+      </div>
+      <p className="mut" style={{ textAlign: 'center', fontSize: 13, margin: '6px 0 10px' }}>
+        {s.winner >= 0 ? `Nối được ${s.count} từ` : <>Từ tiếp theo bắt đầu bằng <b style={{ color: 'var(--fg)' }}>“{s.need}”</b></>}
+      </p>
+      {s.winner === -1 && (
+        <form className="nt-form" onSubmit={(e) => { e.preventDefault(); send() }}>
+          <input value={word} onChange={(e) => setWord(e.target.value)} disabled={!myTurn} maxLength={20} placeholder={myTurn ? '' : 'Chờ người lạ…'} aria-label="Từ của bồ" />
+          <button className="btn solid" disabled={!myTurn}>Nối</button>
+          <button type="button" className="btn" disabled={!myTurn} onClick={() => alo.move({ giveup: true })}>Chịu</button>
+        </form>
+      )}
+      <NextRound s={s} />
+    </>
+  )
+}
+
+function DoanSo({ s }: { s: any }) {
+  const myTurn = s.winner === -1 && s.turn === s.you
+  const [n, setN] = useState('')
+  const guesses: any[] = s.guesses ?? []
+  useEffect(() => setN(""), [guesses.length, s.round])
+  const v = Number(n)
+  const ok = Number.isInteger(v) && v >= s.lo && v <= s.hi
+  const hint = (h: string) => (h === 'up' ? 'lớn hơn ▲' : h === 'down' ? 'nhỏ hơn ▼' : 'trúng 🎯')
+  return (
+    <>
+      <Score s={s} />
+      <div className={`turn ${myTurn ? 'mine' : ''}`}>{gameStatus('doanso', s)}</div>
+      <div className="ds-range">
+        {s.winner >= 0 ? <b>{s.secret}</b> : <><b>{s.lo}</b><span className="mut">tới</span><b>{s.hi}</b></>}
+      </div>
+      {s.winner === -1 && (
+        <form className="nt-form" onSubmit={(e) => { e.preventDefault(); if (ok) alo.move({ n: v }) }}>
+          <input inputMode="numeric" value={n} onChange={(e) => setN(e.target.value.replace(/\D/g, '').slice(0, 3))} disabled={!myTurn} placeholder={myTurn ? `${s.lo} – ${s.hi}` : 'Chờ người lạ…'} aria-label="Số bồ đoán" />
+          <button className="btn solid" disabled={!myTurn || !ok}>Đoán</button>
+        </form>
+      )}
+      <div className="ds-list">
+        {[...guesses].reverse().map((g: any, i: number) => (
+          <div key={i} className={g.by === s.you ? 'me' : ''}>
+            <span>{g.by === s.you ? 'Bồ' : 'Người lạ'}</span><b>{g.n}</b><span className="mut">{hint(g.hint)}</span>
+          </div>
+        ))}
+      </div>
+      <NextRound s={s} />
+    </>
+  )
+}
+
+function Nhanh({ s }: { s: any }) {
+  const [phase, setPhase] = useState<'wait' | 'go' | 'sent'>(s.tapped ? 'sent' : 'wait')
+  const goAt = useRef(0)
+  useEffect(() => {
+    if (s.winner >= 0 || s.tapped) return
+    setPhase('wait')
+    const t = setTimeout(() => {
+      goAt.current = performance.now()
+      setPhase('go')
+      playSound('go')
+    }, s.delay)
+    return () => clearTimeout(t)
+  }, [s.round]) // eslint-disable-line react-hooks/exhaustive-deps
+  const tap = () => {
+    if (phase === 'sent' || s.winner >= 0) return
+    if (phase === 'wait') alo.move({ round: s.round, early: true })
+    else alo.move({ round: s.round, ms: Math.round(performance.now() - goAt.current) })
+    setPhase('sent')
+  }
+  const last = s.last
+  const ms = (x: number) => (x < 0 ? 'bấm sớm' : `${x} ms`)
+  return (
+    <>
+      <Score s={s} />
+      {s.winner >= 0 ? (
+        <div className="turn mine">{gameStatus('nhanh', s)}</div>
+      ) : (
+        <button className={`nh-pad ${phase}`} onPointerDown={tap}>
+          {phase === 'wait' && 'Chờ màu xanh…'}
+          {phase === 'go' && 'BẤM!'}
+          {phase === 'sent' && (s.peerTapped ? '…' : 'Chờ người lạ…')}
+        </button>
+      )}
+      {last && (
+        <div className="reveal">
+          <p className="mut">Ván trước</p>
+          <p>Bồ {ms(last.ms[s.you])} · Người lạ {ms(last.ms[1 - s.you])} · <b>{last.winner === 2 ? 'Hoà' : last.winner === s.you ? 'Bồ thắng' : 'Bồ thua'}</b></p>
+        </div>
+      )}
+      <Rematch kind="nhanh" s={s} />
     </>
   )
 }
