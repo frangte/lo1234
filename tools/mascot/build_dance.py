@@ -1,5 +1,5 @@
 """lo1234 muffin dances for the landing hero (Lottie). Each is a seamless loop, in place, facing right.
-usage (repo root): python3 tools/mascot/build_dance.py web/public/lottie mobile/assets/lottie   -> OUT_DIR/dance-<name>.json"""
+usage: python3 build_dance.py OUT_DIR [OUT_DIR ...]   -> OUT_DIR/dance-<name>.json"""
 import io, math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lottie import NVector, objects
@@ -111,6 +111,12 @@ class Siuuu(Dance):
         if f < self.H:   # the pose: chest out, slight shake
             return Pose(lift=.6 * math.sin(f * 2.3), r=-7, sy=1 + .015 * math.sin(f * 1.7))
         t = ss(seg(f, self.H, self.E)); return Pose(r=lerp(-7, 0, t))
+    def squash(self, f):
+        if self.J0 <= f < self.J1:
+            return 1 + .05 * math.sin(seg(f, self.J0, self.J1) * math.pi)
+        return self.pose(f).sx
+    def yaw(self, f):  # full turn in the air
+        return 360 * ss(seg(f, self.J0, self.J1)) if self.J0 <= f < self.J1 else 0.0
     def legs(self, P, f):
         stand = [planted(P, i, (HIPS[i][0] + 1, GROUND)) for i in (0, 1)]
         wide = [planted(P, 0, (HIPS[0][0] - 7, GROUND)), planted(P, 1, (HIPS[1][0] + 8, GROUND))]
@@ -192,6 +198,23 @@ class Lac(Dance):
         s = math.sin(f / 12 * TAU)
         return [arm(P, 0, (-15, -5 - 5 * s), elbow=(-13, 7)), arm(P, 1, (15, -5 + 5 * s), elbow=(13, 7))]
 
+class Walk(Dance):
+    """Walk, walk, walk, hop (the 'waiting for a match' loop)."""
+    name, n, fx = 'cho', 90, ('dust',)
+    def __init__(self):
+        import build_walk as bw
+        self.bw = bw; self.LAND = bw.LAND
+    def pose(self, f):
+        lift, r, sx, sy = self.bw.body_state(f)
+        return Pose(lift=lift, r=r, sx=sx, sy=sy)
+    def legs(self, P, f): return [self.bw.leg(0, f), self.bw.leg(1, f)]
+    def arms(self, P, f):
+        out = []
+        for i in (0, 1):
+            s0, h = self.bw.arm(i, f)
+            out.append([s0, lerp2(s0, h, .5), h])
+        return out
+
 DANCES = [Moonwalk(), Siuuu(), Quay(), Floss(), Lac()]
 
 # ---------------- lottie ----------------
@@ -257,7 +280,7 @@ def build(d):
         outer.transform.position.add_keyframe(f, NVector(*C(60 + P.dx, 100 - P.lift)), LIN)
         outer.transform.rotation.add_keyframe(f, P.r, LIN)
         inner.transform.position.add_keyframe(f, NVector(*C(60, 112)), LIN)
-        inner.transform.scale.add_keyframe(f, NVector(P.sx * 100, P.sy * 100), LIN)
+        inner.transform.scale.add_keyframe(f, NVector(getattr(P, 'nsx', P.sx) * 100, P.sy * 100), LIN)
     body = svg_layer(body_svg(), 'body')
     face_layers = []
     if d.face == 'cuoi':
@@ -295,6 +318,11 @@ def build(d):
         for f, o, s in ((0, 0, 70), (L0, 0, 70), (L0 + 3, 100, 100), (L0 + 10, 100, 112), (L0 + 18, 0, 125), (n, 0, 125)):
             b.transform.opacity.add_keyframe(f, o, LIN); b.transform.scale.add_keyframe(f, NVector(s, s), LIN)
         fx.append(b)
+    if 'dust' in d.fx:
+        dust = at(svg_layer('<path d="M38 122 L31 118 M82 122 L89 118 M42 126 L34 126 M78 126 L86 126" stroke="#999" stroke-width="2.4" stroke-linecap="round" fill="none"/>', 'dust'), 60, 124)
+        for f, o, sc in ((0, 0, 60), (d.LAND, 0, 60), (d.LAND + 2, 100, 90), (d.LAND + 9, 0, 125), (n, 0, 125)):
+            dust.transform.opacity.add_keyframe(f, o, LIN); dust.transform.scale.add_keyframe(f, NVector(sc, sc), LIN)
+        fx.append(dust)
     limbs = [limb_layer('arm-r', n, lambda f: d.arms(d.pose(f), f)[1]), limb_layer('arm-l', n, lambda f: d.arms(d.pose(f), f)[0]),
              limb_layer('leg-r', n, lambda f: d.legs(d.pose(f), f)[1]), limb_layer('leg-l', n, lambda f: d.legs(d.pose(f), f)[0])]
     layers = fx + face_layers + [body] + limbs + [shadow, inner, outer]

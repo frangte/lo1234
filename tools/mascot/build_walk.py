@@ -1,5 +1,5 @@
 """lo1234 muffin 'đang chờ' loop: walk walk walk, hop. 90 frames @30fps, facing right, in place.
-usage (from repo root): python3 tools/mascot/build_walk.py web/public/lottie/cho.json mobile/assets/lottie/cho.json"""
+usage: python3 build_walk.py OUT.json"""
 import io, math, sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lottie import NVector, objects

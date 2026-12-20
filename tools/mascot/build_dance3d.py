@@ -1,7 +1,7 @@
 """Pseudo-3D muffin for Lottie: the cup and dome stay as outlines, while the face, pleats and
 chocolate chips slide around a cylinder as the muffin turns; fixed light from the left shades
 the right side; the cup's bottom shows when it jumps.
-usage: python3 build_dance3d.py OUT_DIR"""
+usage (repo root): python3 tools/mascot/build_dance3d.py web/public/lottie mobile/assets/lottie"""
 import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_dance as D
@@ -9,23 +9,26 @@ from build_dance import C, LIN, NVector, objects, easing, svg_layer, at, stroke,
 M = D.M
 SHADE = '#E4E4E4'
 
-class Siuuu3D(D.Siuuu):
-    name = 'siuuu-3d'
-    def yaw(self, f):
-        if self.J0 <= f < self.J1:
-            return 360 * ss(seg(f, self.J0, self.J1))
-        return 0.0
+class Three(D.Dance):
+    """Wraps a dance: limbs foreshorten with yaw (deg); the body nulls keep only the squash."""
+    def __init__(self, base, yaw=None, tilt=None):
+        self.base = base
+        self.name, self.n, self.face, self.fx = base.name, base.n, base.face, base.fx
+        for k in ('LAND', 'L', 'J0', 'J1'):
+            if hasattr(base, k): setattr(self, k, getattr(base, k))
+        self._yaw = yaw or getattr(base, 'yaw', None) or (lambda f: 0.0)
+        self._tilt = tilt or (lambda f: min(1.0, max(0.0, (base.pose(f).lift - 2) / 12)))
+    def yaw(self, f): return self._yaw(f)
+    def tilt(self, f): return self._tilt(f)
     def pose(self, f):
-        P = super().pose(f)
-        if self.J0 <= f < self.J1:   # the 2D build flipped sx for the spin; here the limbs foreshorten with the turn
-            u = seg(f, self.J0, self.J1)
-            P.sx = (1 + .05 * math.sin(u * math.pi)) * math.cos(math.radians(self.yaw(f)))
+        P = self.base.pose(f)
+        sq = self.base.squash(f) if hasattr(self.base, 'squash') else P.sx
+        P.nsx = sq
+        P.sx = sq * math.cos(math.radians(self.yaw(f)))
         return P
-    def tilt(self, f):
-        """0..1, how much of the cup's bottom shows (leaning back in the air)."""
-        if self.J0 <= f < self.J1:
-            return math.sin(seg(f, self.J0, self.J1) * math.pi)
-        return 0.0
+    def legs(self, P, f): return self.base.legs(P, f)
+    def arms(self, P, f): return self.base.arms(P, f)
+    def mouth(self, f): return self.base.mouth(f)
 
 def keyed_path(name, n, fn, width, color=(.067, .067, .067), white=False):
     lay = objects.ShapeLayer(); lay.name = name
@@ -57,16 +60,16 @@ def build(d):
     by = {l.name: l for l in layers}
     body2d = by['body']
     ii = body2d.parent_index
-    # null scale must not flip the body: keep only the squash on the body nulls
     inner = by['body-scale']
-    for kf in inner.transform.scale.keyframes:
-        f = int(round(kf.time)) % n
-        if d.J0 <= f < d.J1:
-            kf.start = NVector(100 * (1 + .05 * math.sin(seg(f, d.J0, d.J1) * math.pi)), kf.start[1])
     yaw = [math.radians(d.yaw(f % n)) for f in range(n + 1)]
     new = []
 
-    def surf(name, svg, cx, cy, R, phi, extra_opacity=None):
+    blinks = {}
+    for f0 in (n // 3, n - 8):
+        for df, v in ((1, 57.5), (2, 15), (3, 57.5)):
+            blinks[f0 + df] = v
+
+    def surf(name, svg, cx, cy, R, phi, extra_opacity=None, blink=False):
         """A feature on a cylinder of radius R at angle phi (deg, 0 = facing the viewer)."""
         lay = at(svg_layer(svg, name), cx, cy)
         ph = math.radians(phi)
@@ -76,12 +79,12 @@ def build(d):
         for f in range(0, n + 1):
             a = ph + yaw[f]
             pos.append((round(cx + (60 + R * math.sin(a)) - x0, 2), cy))
-            sc.append(round(100 * max(.02, math.cos(a)) / c0, 1))
+            sc.append((round(100 * max(.02, math.cos(a)) / c0, 1), blinks.get(f % n, 100) if blink else 100))
             o = 100 * vis(math.cos(a))
             if extra_opacity: o *= extra_opacity(f % n)
             op.append(round(o, 1))
         sparse(lay.transform.position, pos, lambda v: NVector(*C(*v)))
-        sparse(lay.transform.scale, sc, lambda v: NVector(v, 100))
+        sparse(lay.transform.scale, sc, lambda v: NVector(*v))
         sparse(lay.transform.opacity, op)
         lay.parent_index = ii
         return lay
@@ -94,7 +97,8 @@ def build(d):
         mouth_ok = (lambda f: d.mouth(f) is None) if nm in ('mouth', 'face', 'eyes') else (lambda f: d.mouth(f) == 'o')
         if nm == 'eyes' and not any(d.mouth(f) == 'o' for f in range(n)):
             mouth_ok = None
-        lay = surf(nm, svg, 66, 92, 33, 11, (lambda ok: (lambda f: 1.0 if ok(f) else 0.0))(mouth_ok) if mouth_ok else None)
+        lay = surf(nm, svg, 66, 87.5 if nm == 'eyes' else 92, 33, 11,
+                   (lambda ok: (lambda f: 1.0 if ok(f) else 0.0))(mouth_ok) if mouth_ok else None, blink=nm == 'eyes')
         if nm == 'eyes':  # keep the blinks
             for kf in old.transform.scale.keyframes or []:
                 pass
@@ -132,7 +136,7 @@ def build(d):
     faces = [l for l in new if l.name in face_names]
     chips = [l for l in new if l.name.startswith('chip')]
     pleats = [l for l in new if l.name.startswith('pleat')]
-    fx = [l for l in layers if l.name in ('burst',) or l.name.startswith('note')]
+    fx = [l for l in layers if l.name in ('burst', 'dust') or l.name.startswith('note')]
     rest = [l for l in layers if l not in fx and l.name not in face_names and l is not body2d]
     order = fx + faces + chips + [dome_line, dome_shade, dome_fill] + [cup_line] + pleats + [cup_shade, cup_fill, bottom] + rest
     # re-index, keeping parent links by object
@@ -148,10 +152,26 @@ def build(d):
     for l in order: an.add_layer(l)
     return an
 
+def sway(amp, period, phase=0.0):
+    return lambda f: amp * math.sin(f / period * TAU + phase)
+
+def all_dances():
+    m, si, q, fl, la, w = D.Moonwalk(), D.Siuuu(), D.Quay(), D.Floss(), D.Lac(), D.Walk()
+    return [
+        Three(m, yaw=sway(8, 36)),
+        Three(si),
+        Three(q, yaw=lambda f: 14 * (-1 if (f // 12) % 2 == 0 else 1) * ss(min(1, (f % 12) / 4)) + 14 * (1 if (f // 12) % 2 == 0 else -1) * (1 - ss(min(1, (f % 12) / 4)))),
+        Three(fl, yaw=sway(-22, 20)),
+        Three(la, yaw=sway(32, 24)),
+        Three(w),
+    ]
+
 if __name__ == '__main__':
-    out = sys.argv[1] if len(sys.argv) > 1 else 'lottie3'
-    d = Siuuu3D()
-    an = build(d)
-    p = f'{out}/dance-{d.name}.json'
-    D.export_lottie(an, p)
-    print(p, os.path.getsize(p) // 1024, 'KB')
+    outs = sys.argv[1:] or ['lottie3']
+    for d in all_dances():
+        an = build(d)
+        for out in outs:
+            os.makedirs(out, exist_ok=True)
+            p = f'{out}/{d.name if d.name == "cho" else "dance-" + d.name}.json'
+            D.export_lottie(an, p)
+        print(d.name, d.n, os.path.getsize(p) // 1024, 'KB')
