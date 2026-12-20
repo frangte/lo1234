@@ -52,6 +52,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     final narrow = w <= 480;
     final all = <_Msg>[
       for (var i = 0; i < _intro.length; i++) _Msg(-1 - i, true, _intro[i]),
+      const _Msg(-9, false, 'má, khùng...'),
       ..._msgs,
     ];
 
@@ -163,7 +164,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       const SizedBox(height: 18),
                       const SizedBox(height: 8),
                       Align(
-                        alignment: Alignment.centerLeft,
+                        alignment: Alignment.centerRight,
                         child: _Chip(label: 'Bắt đầu', go: true, big: narrow, onTap: () => startChat(context, widget.client)),
                       ),
                       const SizedBox(height: 16),
