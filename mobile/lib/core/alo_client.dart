@@ -46,6 +46,10 @@ class AloClient extends ChangeNotifier {
   static const _kPrefs = 'alo.region';
   static const _kTheme = 'alo.theme';
   static const _kProfile = 'alo.profile';
+  static const _kPalette = 'alo.palette';
+
+  /// Background palette id (lib/widgets/palettes.dart), same key as the web.
+  String palette = 'bot-mi';
   static const _kNames = 'alo.names';
 
   Map<String, List<String>> _names = defaultNames;
@@ -133,6 +137,7 @@ class AloClient extends ChangeNotifier {
       final cached = _parseNames(sp.getString(_kNames));
       if (cached != null) _names = cached;
 
+      palette = sp.getString(_kPalette) ?? palette;
       switch (sp.getString(_kTheme)) {
         case 'light':
           theme = AppTheme.light;
@@ -390,6 +395,12 @@ class AloClient extends ChangeNotifier {
   void confirmAge() {
     ageOk = true;
     _sp?.setBool(_kAge, true);
+    _notify();
+  }
+
+  void setPalette(String id) {
+    palette = id;
+    _sp?.setString(_kPalette, id);
     _notify();
   }
 

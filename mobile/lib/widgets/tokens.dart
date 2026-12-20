@@ -103,8 +103,8 @@ class Tokens extends ThemeExtension<Tokens> {
 }
 
 /// Builds the Material theme from tokens. Flat, monochrome, no shadows.
-ThemeData buildTheme(Brightness brightness) {
-  final t = brightness == Brightness.dark ? Tokens.dark : Tokens.light;
+ThemeData buildTheme(Brightness brightness, [Tokens? tokens]) {
+  final t = tokens ?? (brightness == Brightness.dark ? Tokens.dark : Tokens.light);
   final scheme = ColorScheme(
     brightness: brightness,
     primary: t.fg,

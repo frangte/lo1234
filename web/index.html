@@ -12,6 +12,7 @@
     <title>lo1234 – lô? gì đấy</title>
     <script>
       try { var t = localStorage.getItem('alo.theme'); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t) } catch (e) {}
+      try { var p = localStorage.getItem('alo.palette') || 'bot-mi'; if (p !== 'den-trang') document.documentElement.setAttribute('data-palette', p) } catch (e) { document.documentElement.setAttribute('data-palette', 'bot-mi') }
     </script>
   </head>
   <body>

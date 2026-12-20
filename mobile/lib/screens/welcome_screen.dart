@@ -172,7 +172,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                         Text('lo1234',
                             style: TextStyle(color: t.fg, fontWeight: FontWeight.w700, fontSize: 18, letterSpacing: -0.36)),
                         const Spacer(),
-                        ThemeButton(client: widget.client),
+                        SettingsButton(client: widget.client),
                       ],
                     ),
                   ),

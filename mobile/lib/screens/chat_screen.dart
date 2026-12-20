@@ -224,7 +224,7 @@ class _ChatScreenState extends State<ChatScreen> {
             AloButton(label: _confirmNext ? 'Chắc chưa?' : 'Next', solid: _confirmNext, onPressed: _tapNext),
             const SizedBox(width: 12),
           ]
-        : [_OnlineCount(client: c), ThemeButton(client: c), const SizedBox(width: 8)];
+        : [_OnlineCount(client: c), SettingsButton(client: c), const SizedBox(width: 8)];
 
     final Widget content;
     switch (status) {

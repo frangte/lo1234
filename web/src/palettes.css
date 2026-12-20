@@ -1,0 +1,14 @@
+
+/* ---------- palettes (Cài đặt → Màu nền). Light first, then dark for "theo máy" and for "tối". ---------- */
+:root[data-palette="bot-mi"] { --bg: #F6F1E8; --fg: #1E1A15; --mut: #7C7368; --line: rgba(30,26,21,.13); --soft: #EDE6DA; --soft-2: #E3DACC; --sheet: #FBF8F2; }
+@media (prefers-color-scheme: dark) { :root[data-palette="bot-mi"]:not([data-theme="light"]) { --bg: #1A1714; --fg: #F3EDE4; --mut: #9A9084; --line: rgba(243,237,228,.14); --soft: #25211C; --soft-2: #312B25; --sheet: #211D19; } }
+:root[data-palette="bot-mi"][data-theme="dark"] { --bg: #1A1714; --fg: #F3EDE4; --mut: #9A9084; --line: rgba(243,237,228,.14); --soft: #25211C; --soft-2: #312B25; --sheet: #211D19; }
+:root[data-palette="suong-mai"] { --bg: #F1F4F7; --fg: #141A21; --mut: #6B7684; --line: rgba(20,26,33,.12); --soft: #E6EBF0; --soft-2: #DAE1E8; --sheet: #F8FAFC; }
+@media (prefers-color-scheme: dark) { :root[data-palette="suong-mai"]:not([data-theme="light"]) { --bg: #12161C; --fg: #EEF2F6; --mut: #8792A0; --line: rgba(238,242,246,.14); --soft: #1B2129; --soft-2: #252C36; --sheet: #181D24; } }
+:root[data-palette="suong-mai"][data-theme="dark"] { --bg: #12161C; --fg: #EEF2F6; --mut: #8792A0; --line: rgba(238,242,246,.14); --soft: #1B2129; --soft-2: #252C36; --sheet: #181D24; }
+:root[data-palette="matcha"] { --bg: #F0F3EC; --fg: #1A2018; --mut: #6F786A; --line: rgba(26,32,24,.12); --soft: #E5EADF; --soft-2: #D9E0D2; --sheet: #F8FAF5; }
+@media (prefers-color-scheme: dark) { :root[data-palette="matcha"]:not([data-theme="light"]) { --bg: #141813; --fg: #EEF2EA; --mut: #8D9887; --line: rgba(238,242,234,.14); --soft: #1D221B; --soft-2: #283026; --sheet: #1A1F19; } }
+:root[data-palette="matcha"][data-theme="dark"] { --bg: #141813; --fg: #EEF2EA; --mut: #8D9887; --line: rgba(238,242,234,.14); --soft: #1D221B; --soft-2: #283026; --sheet: #1A1F19; }
+:root[data-palette="khoai-mon"] { --bg: #F4F1F8; --fg: #1D1924; --mut: #777083; --line: rgba(29,25,36,.12); --soft: #EAE5F1; --soft-2: #DFD8EA; --sheet: #FAF8FC; }
+@media (prefers-color-scheme: dark) { :root[data-palette="khoai-mon"]:not([data-theme="light"]) { --bg: #17141C; --fg: #F1EDF6; --mut: #958DA2; --line: rgba(241,237,246,.14); --soft: #211D28; --soft-2: #2C2735; --sheet: #1D1A23; } }
+:root[data-palette="khoai-mon"][data-theme="dark"] { --bg: #17141C; --fg: #F1EDF6; --mut: #958DA2; --line: rgba(241,237,246,.14); --soft: #211D28; --soft-2: #2C2735; --sheet: #1D1A23; }

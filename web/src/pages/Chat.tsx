@@ -5,7 +5,7 @@ import { StartButton, TopBar } from '../components/Layout'
 import { Mascot } from '../components/Mascot'
 import { ProfileCard, profileLine } from '../components/Profile'
 import { WaitWalk } from '../components/WaitWalk'
-import { ThemeButton } from '../components/ThemeButton'
+import { SettingsButton } from '../components/SettingsButton'
 import { genderName } from '../../../shared/names'
 import { regionName } from '../lib/regions'
 import { Composer, STRANGER, Thread } from '../components/Thread'
@@ -72,7 +72,7 @@ export default function Chat() {
             'Tám'
           )
         }
-        end={inChat ? <ChatActions onGames={() => setSheet('games')} onReport={() => setSheet('report')} /> : <><OnlineCount /><ThemeButton /></>}
+        end={inChat ? <ChatActions onGames={() => setSheet('games')} onReport={() => setSheet('report')} /> : <><OnlineCount /><SettingsButton /></>}
       />
       <main className="panel">
         {inChat && <StatusBar s={s} onOpen={() => setSheet('games')} />}

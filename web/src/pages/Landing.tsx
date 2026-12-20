@@ -2,7 +2,7 @@ import '@fontsource/be-vietnam-pro/800.css'
 import { Share2 } from 'lucide-react'
 import { DanceHero } from '../components/DanceHero'
 import { Mascot, type Mood } from '../components/Mascot'
-import { ThemeButton } from '../components/ThemeButton'
+import { SettingsButton } from '../components/SettingsButton'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { StartButton } from '../components/Layout'
@@ -110,7 +110,7 @@ export default function Landing() {
         <header className="lp-nav">
           <Link to="/" className="lp-brand"><Mark />lo1234</Link>
           <div className="lp-nav-r">
-            <ThemeButton />
+            <SettingsButton />
             <button className="icon-btn" onClick={share} aria-label="Chia sẻ lo1234"><Share2 size={20} /></button>
           </div>
         </header>

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'core/alo_client.dart';
 import 'core/models.dart';
 import 'screens/welcome_screen.dart';
+import 'widgets/palettes.dart';
 import 'widgets/tokens.dart';
 
 class AloApp extends StatefulWidget {
@@ -15,8 +16,12 @@ class AloApp extends StatefulWidget {
 class _AloAppState extends State<AloApp> {
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   String? _lastToast;
-  final _light = buildTheme(Brightness.light);
-  final _dark = buildTheme(Brightness.dark);
+  final _themes = <String, (ThemeData, ThemeData)>{};
+
+  (ThemeData, ThemeData) _themesFor(String id) => _themes.putIfAbsent(id, () {
+        final p = paletteById(id);
+        return (buildTheme(Brightness.light, p.light), buildTheme(Brightness.dark, p.dark));
+      });
 
   @override
   void initState() {
@@ -54,8 +59,8 @@ class _AloAppState extends State<AloApp> {
         title: 'lo1234',
         debugShowCheckedModeBanner: false,
         scaffoldMessengerKey: _messenger,
-        theme: _light,
-        darkTheme: _dark,
+        theme: _themesFor(widget.client.palette).$1,
+        darkTheme: _themesFor(widget.client.palette).$2,
         themeMode: switch (widget.client.theme) {
           AppTheme.light => ThemeMode.light,
           AppTheme.dark => ThemeMode.dark,
