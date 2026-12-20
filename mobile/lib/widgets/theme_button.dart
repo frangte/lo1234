@@ -17,7 +17,7 @@ class SettingsButton extends StatelessWidget {
     return AloIconButton(
       icon: Icons.settings_outlined,
       size: 20,
-      tooltip: 'Cài đặt giao diện',
+      tooltip: 'Cài đặt',
       onPressed: () => showAloSheet<void>(
         context: context,
         builder: (ctx) => _SettingsSheet(client: client, onClose: () => Navigator.of(ctx).pop()),
@@ -47,7 +47,7 @@ class _SettingsSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SheetHeader(title: 'Giao diện', onClose: onClose),
+            SheetHeader(title: 'Cài đặt', onClose: onClose),
             label('Chế độ'),
             Container(
               padding: const EdgeInsets.all(3),
@@ -93,6 +93,14 @@ class _SettingsSheet extends StatelessWidget {
               spacing: 10,
               runSpacing: 10,
               children: [for (final p in palettes) _Swatch(p: p, on: client.palette == p.id, onTap: () => client.setPalette(p.id))],
+            ),
+            const SizedBox(height: 16),
+            label('Âm thanh'),
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              value: client.sound,
+              onChanged: client.setSound,
+              title: Text('Âm báo khi ghép được và có tin nhắn mới', style: TextStyle(color: t.fg, fontSize: 15)),
             ),
           ],
         );

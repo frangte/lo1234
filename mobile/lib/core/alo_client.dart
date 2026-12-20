@@ -11,6 +11,7 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'models.dart';
 import 'names.dart';
+import 'sounds.dart';
 
 class AloClient extends ChangeNotifier {
   // ---- state (read-only for UI) ----
@@ -47,6 +48,10 @@ class AloClient extends ChangeNotifier {
   static const _kTheme = 'alo.theme';
   static const _kProfile = 'alo.profile';
   static const _kPalette = 'alo.palette';
+  static const _kSound = 'alo.sound';
+
+  /// Notification sounds on/off (same key as the web).
+  bool sound = true;
 
   /// Background palette id (lib/widgets/palettes.dart), same key as the web.
   String palette = 'bot-mi';
@@ -138,6 +143,7 @@ class AloClient extends ChangeNotifier {
       if (cached != null) _names = cached;
 
       palette = sp.getString(_kPalette) ?? palette;
+      sound = sp.getString(_kSound) != '0';
       switch (sp.getString(_kTheme)) {
         case 'light':
           theme = AppTheme.light;
@@ -398,6 +404,12 @@ class AloClient extends ChangeNotifier {
     _notify();
   }
 
+  void setSound(bool on) {
+    sound = on;
+    _sp?.setString(_kSound, on ? '1' : '0');
+    _notify();
+  }
+
   void setPalette(String id) {
     palette = id;
     _sp?.setString(_kPalette, id);
@@ -475,6 +487,7 @@ class AloClient extends ChangeNotifier {
         peerAvatar = isAvatar(m['avatar']) ? m['avatar'] as String : '';
         lines = [];
         _notify();
+        if (sound) unawaited(Sounds.play('match'));
       case 'msg':
         peerTyping = false;
         _push(ChatLine(
@@ -483,6 +496,7 @@ class AloClient extends ChangeNotifier {
           text: _str(m['text']),
           ts: _int(m['ts']) ?? DateTime.now().millisecondsSinceEpoch,
         ));
+        if (sound) unawaited(Sounds.play('msg'));
       case 'typing':
         peerTyping = m['on'] == true;
         _notify();

@@ -82,9 +82,13 @@ let wsURL = (): string => {
   return `${loc.protocol === 'https:' ? 'wss:' : 'ws:'}//${loc.host}/ws`
 }
 
-/** Point the client at a server, e.g. configure({ wsUrl: () => 'wss://lo1234.vn/ws' }). */
-export function configure(opts: { wsUrl: () => string }) {
-  wsURL = opts.wsUrl
+export type Sound = 'match' | 'msg'
+let onSound: (s: Sound) => void = () => {}
+
+/** Point the client at a server, e.g. configure({ wsUrl: () => 'wss://lo1234.vn/ws' }), and/or hook up sounds. */
+export function configure(opts: { wsUrl?: () => string; onSound?: (s: Sound) => void }) {
+  if (opts.wsUrl) wsURL = opts.wsUrl
+  if (opts.onSound) onSound = opts.onSound
 }
 
 /** http(s) base of the API, derived from the WebSocket URL ("wss://x/ws" -> "https://x"). */
@@ -353,10 +357,12 @@ export class AloClient {
           peerName: typeof m.name === 'string' ? m.name : '', peerGender: m.gender === 'nam' || m.gender === 'nu' ? m.gender : '',
           peerAvatar: isAvatar(m.avatar) ? m.avatar : '',
         })
+        onSound('match')
         break
       case 'msg':
         this.set({ peerTyping: false })
         this.push({ id: randomId(), from: 'them', text: m.text, ts: m.ts })
+        onSound('msg')
         break
       case 'typing':
         this.set({ peerTyping: !!m.on })
