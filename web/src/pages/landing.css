@@ -48,3 +48,4 @@
   .lp-chip { flex: 1 1 auto; }
   .lp-chip.go { flex-basis: 100%; height: 52px; font-size: 16px; }
 }
+.lp-bot:empty { background: transparent !important; }

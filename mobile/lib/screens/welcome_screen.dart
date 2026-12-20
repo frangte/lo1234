@@ -190,7 +190,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text(
-                                  'alo?',
+                                  'lô?',
                                   maxLines: 1,
                                   softWrap: false,
                                   style: TextStyle(

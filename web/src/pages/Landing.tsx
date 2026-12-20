@@ -83,7 +83,7 @@ export default function Landing() {
   }
 
   const share = async () => {
-    const data = { title: 'lo1234', text: 'alo? gì đấy', url: location.origin }
+    const data = { title: 'lo1234', text: 'lô? gì đấy', url: location.origin }
     try {
       if (navigator.share) await navigator.share(data)
       else {
@@ -116,7 +116,7 @@ export default function Landing() {
         <div className="lp-hero">
           <Mascot mood={mood} size={132} bob className="lp-mascot" />
           <h1 className="lp-h1">
-            <span className="alo">alo?</span>
+            <span className="alo">lô?</span>
             <span className="q">gì đấy</span>
           </h1>
         </div>
