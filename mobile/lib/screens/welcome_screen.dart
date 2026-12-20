@@ -11,32 +11,6 @@ import '../widgets/typing_dots.dart';
 import 'legal_screen.dart';
 import 'start.dart';
 
-class _Topic {
-  final String q;
-  final String mood;
-  final List<String> a; // 'board' renders the small Connect-4 picture
-  const _Topic(this.q, this.mood, this.a);
-}
-
-const _topics = <_Topic>[
-  _Topic('Kể nghe coi', Mood.cuoi, [
-    'dễ lắm: bấm Bắt đầu là tui ghép bồ với một người ngẫu nhiên đang online',
-    'hợp thì tám tiếp, chán thì rủ chơi game, hông hợp thì bấm Next qua người khác',
-  ]),
-  _Topic('Có an toàn hông?', Mood.nhay, [
-    'không tên, không ảnh, không số điện thoại. người lạ chỉ thấy chữ bồ gõ thôi',
-    'server không lưu tin nhắn, lịch sử nằm trên máy bồ',
-    'gặp ai kỳ cục thì bấm lá cờ báo cáo, hai người không bao giờ bị ghép lại',
-    'à, chỉ dành cho 18+ nha',
-  ]),
-  _Topic('Có game gì?', Mood.yeu, [
-    '4 trò chơi ngay trong khung chat: Cờ ca-rô, Thả 4, Oẳn tù tì, Bạn chọn cái nào',
-    'board',
-    'thua thì kể một bí mật, luật tự đặt 😏',
-  ]),
-  _Topic('Có tốn tiền hông?', Mood.ngacnhien, ['hông, hiện tại free hết nha']),
-];
-
 const _intro = ['sông sâu nước chảy đá mòn', 'khi xưa còn nhỏ, sau này lớn lên'];
 
 class _Msg {
@@ -57,7 +31,6 @@ class WelcomeScreen extends StatefulWidget {
 
 class _WelcomeScreenState extends State<WelcomeScreen> {
   final _msgs = <_Msg>[];
-  final _asked = <String>{};
   final _timers = <Timer>[];
   final _scroll = ScrollController();
   bool _typing = false;
@@ -72,45 +45,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     super.dispose();
   }
 
-  void _scrollDown() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_scroll.hasClients) return;
-      _scroll.animateTo(_scroll.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
-    });
-  }
-
-  void _ask(_Topic t) {
-    if (_typing) return;
-    final base = DateTime.now().millisecondsSinceEpoch;
-    setState(() {
-      _asked.add(t.q);
-      _msgs.add(_Msg(base, false, t.q));
-      _typing = true;
-      _mood = Mood.ngacnhien;
-    });
-    _scrollDown();
-    for (var i = 0; i < t.a.length; i++) {
-      final body = t.a[i];
-      final last = i == t.a.length - 1;
-      _timers.add(Timer(Duration(milliseconds: 650 + i * 750), () {
-        if (!mounted) return;
-        setState(() {
-          _msgs.add(_Msg(base + i + 1, true, body));
-          _mood = t.mood;
-          if (last) _typing = false;
-        });
-        if (last) {
-          // after the answer, go back to dancing
-          _timers.add(Timer(const Duration(seconds: 4), () {
-            if (mounted) setState(() => _mood = Mood.vui);
-          }));
-        }
-        _scrollDown();
-      }));
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final t = Tokens.of(context);
@@ -120,7 +54,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       for (var i = 0; i < _intro.length; i++) _Msg(-1 - i, true, _intro[i]),
       ..._msgs,
     ];
-    final left = _topics.where((x) => !_asked.contains(x.q)).toList();
 
     final convo = <Widget>[];
     for (var i = 0; i < all.length; i++) {
@@ -228,20 +161,42 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       const SizedBox(height: 28),
                       ...convo,
                       const SizedBox(height: 18),
-                      // quick replies
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: _Chip(label: 'Bắt đầu', go: true, big: narrow, onTap: () => startChat(context, widget.client)),
+                      ),
+                      const SizedBox(height: 16),
+                      Text.rich(
+                        TextSpan(children: [
+                          const TextSpan(text: 'Chỉ dành cho 18+. Bấm Bắt đầu là bồ đồng ý với '),
+                          _linkSpan(context, 'Điều khoản', const TermsScreen()),
+                          const TextSpan(text: ' và '),
+                          _linkSpan(context, 'Quyền riêng tư', const PrivacyScreen()),
+                          const TextSpan(text: '.'),
+                        ]),
+                        style: TextStyle(color: t.mut, fontSize: 15, height: 1.5),
+                      ),
+                      const SizedBox(height: 20),
                       Wrap(
-                        alignment: WrapAlignment.end,
-                        spacing: 8,
-                        runSpacing: 8,
+                        spacing: 24,
+                        runSpacing: 12,
                         children: [
-                          for (final x in left) _Chip(label: x.q, onTap: _typing ? null : () => _ask(x)),
-                          if (!narrow) _Chip(label: 'Bắt đầu', go: true, onTap: () => startChat(context, widget.client)),
+                          for (final (icon, text) in const [
+                            (Icons.chat_bubble_outline, 'Chỉ nhắn chữ, hông cần đăng ký'),
+                            (Icons.sports_esports_outlined, 'Có game chơi chung'),
+                            (Icons.skip_next_outlined, 'Chán thì qua người khác'),
+                          ])
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(icon, size: 22, color: t.fg),
+                                const SizedBox(width: 10),
+                                Text(text, style: TextStyle(color: t.fg, fontSize: 16)),
+                              ],
+                            ),
                         ],
                       ),
-                      if (narrow) ...[
-                        const SizedBox(height: 8),
-                        _Chip(label: 'Bắt đầu', go: true, big: true, onTap: () => startChat(context, widget.client)),
-                      ],
                       const SizedBox(height: 40),
                       // footer
                       Padding(
@@ -270,6 +225,24 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     );
   }
 }
+
+/// Underlined link inside the 18+ line.
+InlineSpan _linkSpan(BuildContext context, String label, Widget page) => WidgetSpan(
+      alignment: PlaceholderAlignment.baseline,
+      baseline: TextBaseline.alphabetic,
+      child: GestureDetector(
+        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page)),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: Tokens.of(context).fg,
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+            decoration: TextDecoration.underline,
+          ),
+        ),
+      ),
+    );
 
 class _FootLink extends StatelessWidget {
   final String label;
