@@ -4,6 +4,7 @@ services:
   - type: web
     name: lo1234-web
     runtime: static
+    branch: main
     buildCommand: cd web && npm ci && npm run build
     staticPublishPath: ./web/dist
     envVars:

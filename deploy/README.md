@@ -44,4 +44,4 @@ Trên server:
 1. Đẩy repo lên GitHub.
 2. Render → **New → Blueprint** → chọn repo. Render đọc `render.yaml` ở thư mục gốc.
 3. Render build `web/` với `VITE_WS_URL=wss://api.lo1234.tinymap.live/ws` và gắn domain `lo1234.tinymap.live`.
-4. Sau đó mỗi lần push vào nhánh chính, Render tự deploy lại khi có thay đổi trong `web/` hoặc `shared/`.
+4. Sau đó mỗi lần push vào `main`, Render tự deploy lại khi có thay đổi trong `web/` hoặc `shared/`.
