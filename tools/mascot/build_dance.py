@@ -119,7 +119,7 @@ class Siuuu(Dance):
             for i in (0, 1):
                 p = (f / 18 + i * .5) % 1
                 lift = 5 * math.sin(p * TAU) if p < .5 else 0
-                out.append(planted(P, i, (HIPS[i][0] + 1 + 3 * math.cos(p * TAU), GROUND - max(0, lift))))
+                out.append(planted(P, i, (HIPS[i][0] + 1 - 5 * math.cos(p * TAU), GROUND - max(0, lift))))
             return out
         if f < self.J0: return stand
         if f < self.J1:
