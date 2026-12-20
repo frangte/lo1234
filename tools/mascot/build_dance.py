@@ -1,5 +1,5 @@
 """lo1234 muffin dances for the landing hero (Lottie). Each is a seamless loop, in place, facing right.
-usage: python3 build_dance.py OUT_DIR [OUT_DIR ...]   -> OUT_DIR/dance-<name>.json"""
+usage (repo root): python3 tools/mascot/build_dance.py web/public/lottie mobile/assets/lottie   -> OUT_DIR/dance-<name>.json"""
 import io, math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lottie import NVector, objects
@@ -198,6 +198,31 @@ class Lac(Dance):
         s = math.sin(f / 12 * TAU)
         return [arm(P, 0, (-15, -5 - 5 * s), elbow=(-13, 7)), arm(P, 1, (15, -5 + 5 * s), elbow=(13, 7))]
 
+class Win(Dance):
+    """Two happy hops with both arms up, confetti."""
+    name, n, face, fx = 'win', 60, 'cuoi', ('confetti',)
+    def pose(self, f):
+        u = (f % 30) / 30
+        lift = 16 * math.sin(u * math.pi) ** 1.3
+        squash = math.exp(-((u - 0) * 12) ** 2) + math.exp(-((u - 1) * 12) ** 2)
+        return Pose(lift=lift, r=-4 * math.sin(u * math.pi), sx=1 + .06 * squash, sy=1 - .08 * squash)
+    def legs(self, P, f):
+        a = min(1, P.lift / 6)
+        return [mix(planted(P, i, (HIPS[i][0] + 1, GROUND)), tucked(P, i, (-5, 9), (-11, 13)), a) for i in (0, 1)]
+    def arms(self, P, f):
+        w = 10 * math.sin(f / 15 * TAU)
+        return [arm(P, 0, rot((-17, -14), (0, 0), w)), arm(P, 1, rot((17, -16), (0, 0), -w))]
+
+class Lose(Dance):
+    """Slumped, arms hanging, sighing under a rain cloud."""
+    name, n, face, fx = 'lose', 72, 'buon', ('rain',)
+    def pose(self, f):
+        s = math.sin(f / 72 * TAU)
+        return Pose(lift=-1.2 - 1.2 * s, r=5 + 1.5 * s, sx=1 + .015 * s, sy=.97 - .02 * s)
+    def arms(self, P, f):
+        s = math.sin(f / 36 * TAU)
+        return [arm(P, 0, (-5 + 1.5 * s, 15)), arm(P, 1, (6 + 1.5 * s, 15))]
+
 class Walk(Dance):
     """Walk, walk, walk, hop (the 'waiting for a match' loop)."""
     name, n, fx = 'cho', 90, ('dust',)
@@ -283,8 +308,8 @@ def build(d):
         inner.transform.scale.add_keyframe(f, NVector(getattr(P, 'nsx', P.sx) * 100, P.sy * 100), LIN)
     body = svg_layer(body_svg(), 'body')
     face_layers = []
-    if d.face == 'cuoi':
-        face_layers.append(toggle(svg_layer(M.FACE['cuoi'], 'face'), n, lambda f: d.mouth(f) is None))
+    if d.face != 'vui':  # a fixed face from the mascot set (cuoi, buon, ...)
+        face_layers.append(toggle(svg_layer(M.FACE[d.face], 'face'), n, lambda f: d.mouth(f) is None))
     else:
         eyes = at(svg_layer(EYES, 'eyes'), 66, 87.5)
         for f0 in (n // 3, n - 8):
@@ -295,7 +320,7 @@ def build(d):
         face_layers.append(toggle(svg_layer(M.L('M56 84.5 V90.5', 3.4) + M.L('M76 85 V90', 3.1) + O_MOUTH + M.BLUSH, 'shout'), n, lambda f: d.mouth(f) == 'o'))
         if d.face == 'cuoi':
             pass
-    if d.face != 'cuoi' and any(d.mouth(f) == 'o' for f in range(n)):
+    if d.face == 'vui' and any(d.mouth(f) == 'o' for f in range(n)):
         face_layers[0] = toggle(face_layers[0], n, lambda f: d.mouth(f) is None)  # hide blinking eyes while shouting
     shadow = objects.ShapeLayer(); shadow.name = 'shadow'
     g = objects.Group(); g.add_shape(objects.Ellipse(NVector(*C(60, 127)), NVector(34, 5))); g.add_shape(objects.Fill(NVector(.53, .53, .53)))
@@ -318,6 +343,37 @@ def build(d):
         for f, o, s in ((0, 0, 70), (L0, 0, 70), (L0 + 3, 100, 100), (L0 + 10, 100, 112), (L0 + 18, 0, 125), (n, 0, 125)):
             b.transform.opacity.add_keyframe(f, o, LIN); b.transform.scale.add_keyframe(f, NVector(s, s), LIN)
         fx.append(b)
+    if 'confetti' in d.fx:
+        R = __import__('random').Random(5)
+        shapes = ['<rect x="-2.5" y="-1.5" width="5" height="3" rx=".8"/>', '<path d="M-3 2 L0 -3 L3 2 Z"/>', '<circle cx="0" cy="0" r="2"/>']
+        grays = ['#111', '#555', '#888', '#bbb']
+        for j in range(14):
+            sh = shapes[j % 3].replace('/>', f' fill="{grays[j % 4]}"/>')
+            piece = at(svg_layer(f'<g transform="translate(60 16)">{sh}</g>', f'confetti-{j}'), 60, 16)
+            ang = math.radians(-90 + R.uniform(-75, 75)); sp = R.uniform(32, 52); spin = R.uniform(-540, 540)
+            delay = R.randint(0, 6)
+            for k in range(0, n + 1, 2):
+                u = max(0.0, (k - delay) / (n - delay))
+                x = 60 + math.cos(ang) * sp * u * 1.8
+                y = 16 + math.sin(ang) * sp * u * 1.4 + 110 * u * u
+                piece.transform.position.add_keyframe(k, NVector(*C(x, y)), LIN)
+                piece.transform.rotation.add_keyframe(k, spin * u, LIN)
+                piece.transform.opacity.add_keyframe(k, 0 if k < delay else 100 * (1 - max(0, u - .7) / .3), LIN)
+            fx.append(piece)
+    if 'rain' in d.fx:
+        CLOUD = ('<path d="M-22 8 Q-28 8 -28 2 Q-28 -5 -20 -5 Q-18 -14 -8 -13 Q-2 -20 7 -16 Q14 -19 18 -11 Q27 -11 27 -2 Q28 8 19 8 Z" '
+                 'fill="#fff" stroke="#111" stroke-width="3" stroke-linejoin="round"/>')
+        cloud = at(svg_layer(f'<g transform="translate(66 6)">{CLOUD}</g>', 'cloud'), 66, 6)
+        for k in range(0, n + 1, 6):
+            cloud.transform.position.add_keyframe(k, NVector(*C(66 + 2.5 * math.sin(k / n * TAU), 6)), LIN)
+        fx.append(cloud)
+        for j, (x0, delay) in enumerate(((58, 0), (68, n // 3), (76, 2 * n // 3), (63, n // 6))):
+            drop = at(svg_layer(f'<path d="M{x0} 16 L{x0 - .8} 21" stroke="#888" stroke-width="2.4" stroke-linecap="round" fill="none"/>', f'drop-{j}'), x0, 16)
+            for k in range(0, n + 1, 2):
+                u = ((k - delay) % (n // 2)) / (n // 2)
+                drop.transform.position.add_keyframe(k, NVector(*C(x0 - u * 2, 16 + u * 14)), LIN)
+                drop.transform.opacity.add_keyframe(k, 100 * min(1, (1 - u) * 3), LIN)
+            fx.append(drop)
     if 'dust' in d.fx:
         dust = at(svg_layer('<path d="M38 122 L31 118 M82 122 L89 118 M42 126 L34 126 M78 126 L86 126" stroke="#999" stroke-width="2.4" stroke-linecap="round" fill="none"/>', 'dust'), 60, 124)
         for f, o, sc in ((0, 0, 60), (d.LAND, 0, 60), (d.LAND + 2, 100, 90), (d.LAND + 9, 0, 125), (n, 0, 125)):

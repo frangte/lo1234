@@ -2,6 +2,7 @@
 import { Anchor, Circle, Grid3x3, Hand, Hash, Link2, Scale, X, Zap } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { playSound } from '../../lib/sound'
+import { LottieView } from '../LottieView'
 import { alo, type GameKind } from '../../lib/alo'
 
 export const GAMES: { kind: GameKind; name: string; desc: string; icon: React.ReactNode }[] = [
@@ -65,9 +66,34 @@ export function GamePicker({ disabled, onPick }: { disabled: boolean; onPick: ()
   )
 }
 
+/** The muffin cheering or sulking for a few seconds when a game or round is won or lost. */
+function ResultOverlay({ state }: { state: any }) {
+  const [show, setShow] = useState<'win' | 'lose' | null>(null)
+  const prev = useRef<number | undefined>(state.winner)
+  useEffect(() => {
+    const w = state.winner
+    if (typeof w === 'number' && w >= 0 && w !== 2 && w !== prev.current) {
+      setShow(w === state.you ? 'win' : 'lose')
+      const t = setTimeout(() => setShow(null), 3200)
+      prev.current = w
+      return () => clearTimeout(t)
+    }
+    prev.current = w
+  }, [state.winner, state.you])
+  if (!show) return null
+  return (
+    <button className={`game-result ${show}`} onClick={() => setShow(null)} aria-label="Đóng">
+      <LottieView src={`/lottie/${show}.json`} size={190} />
+      <b>{show === 'win' ? 'Bồ thắng rồi!' : 'Thua mất tiêu…'}</b>
+      <span>{show === 'win' ? 'đỉnh của chóp 🏆' : 'ván sau gỡ lại nha'}</span>
+    </button>
+  )
+}
+
 export function GameBoard({ kind, state }: { kind: GameKind; state: any }) {
   return (
     <>
+      <ResultOverlay state={state} />
       {kind === 'ttt' && <TicTacToe s={state} />}
       {kind === 'c4' && <ConnectFour s={state} />}
       {kind === 'rps' && <RockPaper s={state} />}

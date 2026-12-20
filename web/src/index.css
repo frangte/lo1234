@@ -356,3 +356,8 @@ input, textarea { font: inherit; color: inherit; }
 .sea button.c-o { color: var(--mut); }
 .sea button.last { box-shadow: 0 0 0 2px var(--fg) inset; }
 .sea-label { margin: 6px 0 6px; font-size: 13px; font-weight: 600; color: var(--mut); text-align: center; }
+.sheet:has(.game-result) { position: relative; }
+.game-result { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: inherit;
+  background: color-mix(in srgb, var(--sheet) 94%, transparent); animation: fade .2s ease-out; cursor: pointer; }
+.game-result b { font-size: 24px; font-weight: 800; letter-spacing: -.02em; margin-top: -6px; }
+.game-result span { color: var(--mut); font-size: 15px; }

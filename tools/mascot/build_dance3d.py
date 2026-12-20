@@ -93,7 +93,7 @@ def build(d):
     face_names = [l.name for l in layers if l.name in ('eyes', 'mouth', 'face', 'shout')]
     for nm in face_names:
         old = by[nm]
-        svg = {'eyes': D.EYES, 'mouth': D.SMILE + M.BLUSH, 'face': M.FACE['cuoi'], 'shout': D.EYES + D.O_MOUTH + M.BLUSH}[nm]
+        svg = {'eyes': D.EYES, 'mouth': D.SMILE + M.BLUSH, 'face': M.FACE[d.face if d.face != 'vui' else 'cuoi'], 'shout': D.EYES + D.O_MOUTH + M.BLUSH}[nm]
         mouth_ok = (lambda f: d.mouth(f) is None) if nm in ('mouth', 'face', 'eyes') else (lambda f: d.mouth(f) == 'o')
         if nm == 'eyes' and not any(d.mouth(f) == 'o' for f in range(n)):
             mouth_ok = None
@@ -136,7 +136,7 @@ def build(d):
     faces = [l for l in new if l.name in face_names]
     chips = [l for l in new if l.name.startswith('chip')]
     pleats = [l for l in new if l.name.startswith('pleat')]
-    fx = [l for l in layers if l.name in ('burst', 'dust') or l.name.startswith('note')]
+    fx = [l for l in layers if l.name in ('burst', 'dust', 'cloud') or l.name.startswith(('note', 'confetti', 'drop'))]
     rest = [l for l in layers if l not in fx and l.name not in face_names and l is not body2d]
     order = fx + faces + chips + [dome_line, dome_shade, dome_fill] + [cup_line] + pleats + [cup_shade, cup_fill, bottom] + rest
     # re-index, keeping parent links by object
@@ -164,6 +164,8 @@ def all_dances():
         Three(fl, yaw=sway(-22, 20)),
         Three(la, yaw=sway(32, 24)),
         Three(w),
+        Three(D.Win()),
+        Three(D.Lose()),
     ]
 
 if __name__ == '__main__':
@@ -172,6 +174,6 @@ if __name__ == '__main__':
         an = build(d)
         for out in outs:
             os.makedirs(out, exist_ok=True)
-            p = f'{out}/{d.name if d.name == "cho" else "dance-" + d.name}.json'
+            p = f'{out}/{d.name if d.name in ("cho", "win", "lose") else "dance-" + d.name}.json'
             D.export_lottie(an, p)
         print(d.name, d.n, os.path.getsize(p) // 1024, 'KB')

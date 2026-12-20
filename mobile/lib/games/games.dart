@@ -3,6 +3,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:lottie/lottie.dart';
 import '../core/alo_client.dart';
 import '../core/models.dart';
 import '../core/sounds.dart';
@@ -209,6 +210,15 @@ class GameBoard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        _board(),
+        Positioned.fill(child: _ResultOverlay(state: game.state)),
+      ],
+    );
+  }
+
+  Widget _board() {
     final s = game.state;
     switch (game.kind) {
       case 'ttt':
@@ -1387,6 +1397,69 @@ class _BanTau extends StatelessWidget {
         _Sea(cells: _list(s['mine']), size: size, maxWidth: 200, last: lastBy != you ? lastCell : -1),
         _Rematch(client: client, kind: 'tau', s: s),
       ],
+    );
+  }
+}
+
+// ---- win / lose muffin ---------------------------------------------------------
+
+/// The muffin cheering or sulking for a few seconds when a game or round is won or lost.
+class _ResultOverlay extends StatefulWidget {
+  final Map<String, dynamic> state;
+  const _ResultOverlay({required this.state});
+
+  @override
+  State<_ResultOverlay> createState() => _ResultOverlayState();
+}
+
+class _ResultOverlayState extends State<_ResultOverlay> {
+  String? _show; // 'win' | 'lose'
+  Timer? _timer;
+  late int _prev = _int(widget.state['winner']);
+
+  @override
+  void didUpdateWidget(_ResultOverlay old) {
+    super.didUpdateWidget(old);
+    final w = _int(widget.state['winner']);
+    if (w >= 0 && w != 2 && w != _prev) {
+      _show = w == _int(widget.state['you'], 0) ? 'win' : 'lose';
+      _timer?.cancel();
+      _timer = Timer(const Duration(milliseconds: 3200), () {
+        if (mounted) setState(() => _show = null);
+      });
+    }
+    _prev = w;
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final show = _show;
+    if (show == null) return const SizedBox.shrink();
+    final win = show == 'win';
+    return GestureDetector(
+      onTap: () => setState(() => _show = null),
+      child: Container(
+        decoration: BoxDecoration(color: _bg(context).withOpacity(0.94), borderRadius: BorderRadius.circular(16)),
+        alignment: Alignment.center,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ExcludeSemantics(child: Lottie.asset('assets/lottie/$show.json', width: 190, height: 190)),
+            Text(
+              win ? 'Bồ thắng rồi!' : 'Thua mất tiêu…',
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.5, color: _ink(context)),
+            ),
+            const SizedBox(height: 2),
+            Text(win ? 'đỉnh của chóp 🏆' : 'ván sau gỡ lại nha', style: TextStyle(fontSize: 15, color: _mut(context))),
+          ],
+        ),
+      ),
     );
   }
 }
