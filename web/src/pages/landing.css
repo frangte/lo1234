@@ -41,7 +41,7 @@
 
 @keyframes lpin { from { opacity: 0; transform: translateY(10px) scale(.98); } }
 @media (max-width: 480px) {
-  .lp-mascot { width: 96px; height: 96px; }
+  .lp-mascot { width: 96px !important; height: 96px !important; }
   .lp-hero { gap: 12px; }
   .lp-hide { display: none !important; }
   .lp-replies { justify-content: stretch; }

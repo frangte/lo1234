@@ -1,5 +1,6 @@
 import '@fontsource/be-vietnam-pro/800.css'
 import { Share2 } from 'lucide-react'
+import { DanceHero } from '../components/DanceHero'
 import { Mascot, type Mood } from '../components/Mascot'
 import { ThemeButton } from '../components/ThemeButton'
 import { useEffect, useRef, useState } from 'react'
@@ -76,7 +77,10 @@ export default function Landing() {
         window.setTimeout(() => {
           setMsgs((m) => [...m, { id: base + i + 1, from: 'bot', body }])
           setMood(t.mood)
-          if (i === t.a.length - 1) setTyping(false)
+          if (i === t.a.length - 1) {
+            setTyping(false)
+            timers.current.push(window.setTimeout(() => setMood('vui'), 4000))
+          }
         }, 650 + i * 750),
       )
     })
@@ -114,7 +118,7 @@ export default function Landing() {
 
       <main className="lp-main lp-col">
         <div className="lp-hero">
-          <Mascot mood={mood} size={132} bob className="lp-mascot" />
+          {mood === 'vui' ? <DanceHero size={132} className="lp-mascot" /> : <Mascot mood={mood} size={132} bob className="lp-mascot" />}
           <h1 className="lp-h1">
             <span className="alo">lô?</span>
             <span className="q">gì đấy</span>

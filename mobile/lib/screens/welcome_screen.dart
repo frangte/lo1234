@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../core/alo_client.dart';
+import '../widgets/dance_hero.dart';
 import '../widgets/mascot.dart';
 import '../widgets/theme_button.dart';
 import '../widgets/tokens.dart';
@@ -99,6 +100,12 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
           _mood = t.mood;
           if (last) _typing = false;
         });
+        if (last) {
+          // after the answer, go back to dancing
+          _timers.add(Timer(const Duration(seconds: 4), () {
+            if (mounted) setState(() => _mood = Mood.vui);
+          }));
+        }
         _scrollDown();
       }));
     }
@@ -181,7 +188,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                         children: [
                           Padding(
                             padding: const EdgeInsets.only(bottom: 6),
-                            child: Mascot(mood: _mood, size: narrow ? 96 : 132, bob: true),
+                            child: _mood == Mood.vui
+                                ? DanceHero(size: narrow ? 96 : 132)
+                                : Mascot(mood: _mood, size: narrow ? 96 : 132, bob: true),
                           ),
                           SizedBox(width: narrow ? 12 : 18),
                           Expanded(
