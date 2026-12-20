@@ -27,6 +27,7 @@ const List<_GameInfo> _games = [
   _GameInfo('noitu', 'Nối từ', 'Tiếng cuối của từ trước là tiếng đầu từ sau', Icons.link),
   _GameInfo('doanso', 'Đoán số', 'Số bí mật từ 1 tới 100, ai trúng trước thắng', Icons.tag),
   _GameInfo('nhanh', 'Ai nhanh hơn', 'Màn hình xanh là bấm liền, 3 điểm thắng', Icons.bolt),
+  _GameInfo('tau', 'Bắn tàu', 'Bắn chìm hết tàu của người lạ trước', Icons.anchor),
 ];
 
 /// Vietnamese display name: ttt→"Cờ ca-rô", c4→"Thả 4", rps→"Oẳn tù tì", wyr→"Bạn chọn cái nào?"
@@ -87,6 +88,12 @@ String gameStatus(String kind, Map<String, dynamic> s) {
     final winner = _int(s['winner']);
     if (winner >= 0) return winner == you ? 'Bồ nhanh hơn 🏆' : 'Người lạ nhanh hơn';
     return '${_intAt(s['score'], you)} : ${_intAt(s['score'], 1 - you)} · ván ${_int(s['round'], 1)}';
+  }
+  if (kind == 'tau') {
+    final winner = _int(s['winner']);
+    if (winner >= 0) return winner == you ? 'Bồ bắn chìm hết rồi 🏆' : 'Tàu bồ chìm hết rồi';
+    if (s['playing'] != true) return s['ready'] == true ? 'Chờ người lạ xếp tàu…' : 'Xếp tàu rồi bấm Sẵn sàng';
+    return _int(s['turn']) == you ? 'Tới lượt bồ bắn' : 'Người lạ đang ngắm…';
   }
   final myChoice = _str(s['myChoice']);
   if (kind == 'rps') {
@@ -218,6 +225,8 @@ class GameBoard extends StatelessWidget {
         return _DoanSo(client: client, s: s);
       case 'nhanh':
         return _Nhanh(client: client, s: s);
+      case 'tau':
+        return _BanTau(client: client, s: s);
       default:
         return const SizedBox.shrink();
     }
@@ -1226,6 +1235,157 @@ class _NhanhState extends State<_Nhanh> {
             ])),
           ]),
         _Rematch(client: widget.client, kind: 'nhanh', s: s),
+      ],
+    );
+  }
+}
+
+// ---- Bắn tàu -------------------------------------------------------------------
+
+class _Sea extends StatelessWidget {
+  final List<dynamic> cells; // '' water, s ship, x hit, o miss, k sunk
+  final int size;
+  final double maxWidth;
+  final int last;
+  final ValueChanged<int>? onFire;
+  const _Sea({required this.cells, required this.size, required this.maxWidth, this.last = -1, this.onFire});
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = _ink(context);
+    final small = maxWidth < 260;
+    return Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxWidth),
+        child: Container(
+          padding: EdgeInsets.all(small ? 4 : 6),
+          decoration: BoxDecoration(color: _soft(context), borderRadius: BorderRadius.circular(14)),
+          child: GridView.count(
+            crossAxisCount: size,
+            mainAxisSpacing: small ? 2 : 3,
+            crossAxisSpacing: small ? 2 : 3,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            children: [
+              for (var i = 0; i < cells.length; i++)
+                Builder(builder: (context) {
+                  final c = _str(cells[i]);
+                  final shot = c == 'x' || c == 'o' || c == 'k';
+                  final fill = switch (c) {
+                    's' => _mut(context),
+                    'x' => ink,
+                    'k' => const Color(0xFFE0245E),
+                    _ => _bg(context),
+                  };
+                  final mark = c == 'o' ? '•' : (c == 'x' || c == 'k' ? '✕' : '');
+                  return GestureDetector(
+                    onTap: onFire != null && !shot ? () => onFire!(i) : null,
+                    child: Container(
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: fill,
+                        borderRadius: BorderRadius.circular(small ? 3 : 5),
+                        border: i == last ? Border.all(color: ink, width: 2) : null,
+                      ),
+                      child: Text(
+                        mark,
+                        style: TextStyle(
+                          fontSize: small ? 9 : 14,
+                          fontWeight: FontWeight.w800,
+                          color: c == 'o' ? _mut(context) : (c == 'x' ? _bg(context) : Colors.white),
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BanTau extends StatelessWidget {
+  final AloClient client;
+  final Map<String, dynamic> s;
+  const _BanTau({required this.client, required this.s});
+
+  @override
+  Widget build(BuildContext context) {
+    final you = _int(s['you'], 0);
+    final size = _int(s['size'], 8);
+    final winner = _int(s['winner']);
+    final playing = s['playing'] == true;
+    final myTurn = playing && winner == -1 && _int(s['turn']) == you;
+    final last = s['last'] == null ? null : _map(s['last']);
+    final lastBy = last == null ? -1 : _int(last['by']);
+    final lastCell = last == null ? -1 : _int(last['cell']);
+    final result = last == null ? '' : _str(last['result']);
+    Widget label(String t) => Padding(
+          padding: const EdgeInsets.only(top: 6, bottom: 6),
+          child: Text(t, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _mut(context))),
+        );
+
+    if (!playing) {
+      final ready = s['ready'] == true;
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Banner(text: gameStatus('tau', s), mine: !ready),
+          _Sea(cells: _list(s['mine']), size: size, maxWidth: 360),
+          _Hint(
+            '4 tàu: dài 4, 3, 2, 2 ô. ${s['peerReady'] == true ? 'Người lạ sẵn sàng rồi.' : 'Người lạ đang xếp tàu.'}',
+            padding: const EdgeInsets.only(top: 10, bottom: 10),
+          ),
+          if (!ready)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                OutlinedButton(
+                  onPressed: () => client.move({'shuffle': true}),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    foregroundColor: _ink(context),
+                    side: BorderSide(color: _line(context)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  child: const Text('Xếp lại'),
+                ),
+                const SizedBox(width: 8),
+                _SolidButton('Sẵn sàng', () => client.move({'ready': true})),
+              ],
+            ),
+        ],
+      );
+    }
+
+    String? msg;
+    if (last != null && winner == -1) {
+      if (lastBy == you) {
+        msg = result == 'miss' ? 'Bồ bắn trượt' : (result == 'sunk' ? 'Bồ bắn chìm một tàu 💥' : 'Trúng rồi, bắn tiếp đi');
+      } else {
+        msg = result == 'miss' ? 'Người lạ bắn trượt' : (result == 'sunk' ? 'Người lạ bắn chìm tàu của bồ' : 'Người lạ bắn trúng tàu bồ');
+      }
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Banner(text: gameStatus('tau', s), mine: myTurn || winner == you),
+        if (msg != null) _Hint(msg, padding: const EdgeInsets.only(bottom: 6)),
+        label('Biển người lạ · còn ${_int(s['left'], 0)}/${_int(s['ships'], 4)} tàu'),
+        _Sea(
+          cells: _list(s['theirs']),
+          size: size,
+          maxWidth: 360,
+          last: lastBy == you ? lastCell : -1,
+          onFire: myTurn ? (i) => client.move({'cell': i}) : null,
+        ),
+        label('Biển của bồ'),
+        _Sea(cells: _list(s['mine']), size: size, maxWidth: 200, last: lastBy != you ? lastCell : -1),
+        _Rematch(client: client, kind: 'tau', s: s),
       ],
     );
   }

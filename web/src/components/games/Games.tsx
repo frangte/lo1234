@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { Circle, Grid3x3, Hand, Hash, Link2, Scale, X, Zap } from 'lucide-react'
+import { Anchor, Circle, Grid3x3, Hand, Hash, Link2, Scale, X, Zap } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { playSound } from '../../lib/sound'
 import { alo, type GameKind } from '../../lib/alo'
@@ -12,6 +12,7 @@ export const GAMES: { kind: GameKind; name: string; desc: string; icon: React.Re
   { kind: 'noitu', name: 'Nối từ', desc: 'Tiếng cuối của từ trước là tiếng đầu từ sau', icon: <Link2 size={22} /> },
   { kind: 'doanso', name: 'Đoán số', desc: 'Số bí mật từ 1 tới 100, ai trúng trước thắng', icon: <Hash size={22} /> },
   { kind: 'nhanh', name: 'Ai nhanh hơn', desc: 'Màn hình xanh là bấm liền, 3 điểm thắng', icon: <Zap size={22} /> },
+  { kind: 'tau', name: 'Bắn tàu', desc: 'Bắn chìm hết tàu của người lạ trước', icon: <Anchor size={22} /> },
 ]
 
 export const gameName = (k: GameKind) => GAMES.find((g) => g.kind === k)?.name ?? k
@@ -31,6 +32,11 @@ export function gameStatus(kind: GameKind, s: any): string {
   if (kind === 'nhanh') {
     if (s.winner >= 0) return s.winner === s.you ? 'Bồ nhanh hơn 🏆' : 'Người lạ nhanh hơn'
     return `${s.score[s.you]} : ${s.score[1 - s.you]} · ván ${s.round}`
+  }
+  if (kind === 'tau') {
+    if (s.winner >= 0) return s.winner === s.you ? 'Bồ bắn chìm hết rồi 🏆' : 'Tàu bồ chìm hết rồi'
+    if (!s.playing) return s.ready ? 'Chờ người lạ xếp tàu…' : 'Xếp tàu rồi bấm Sẵn sàng'
+    return s.turn === s.you ? 'Tới lượt bồ bắn' : 'Người lạ đang ngắm…'
   }
   if (kind === 'rps') return `${s.score[s.you]} : ${s.score[1 - s.you]} · ${s.myChoice ? 'chờ người lạ' : 'tới bồ ra tay'}`
   return s.myChoice ? 'Chờ người lạ chọn…' : `Câu ${s.num} · tới bồ chọn`
@@ -69,6 +75,7 @@ export function GameBoard({ kind, state }: { kind: GameKind; state: any }) {
       {kind === 'noitu' && <NoiTu s={state} />}
       {kind === 'doanso' && <DoanSo s={state} />}
       {kind === 'nhanh' && <Nhanh s={state} />}
+      {kind === 'tau' && <BanTau s={state} />}
     </>
   )
 }
@@ -326,6 +333,60 @@ function Nhanh({ s }: { s: any }) {
         </div>
       )}
       <Rematch kind="nhanh" s={s} />
+    </>
+  )
+}
+
+function Sea({ cells, size, onFire, last, small }: { cells: string[]; size: number; onFire?: (i: number) => void; last?: number; small?: boolean }) {
+  return (
+    <div className={`sea ${small ? 'small' : ''}`} style={{ gridTemplateColumns: `repeat(${size}, 1fr)` }}>
+      {cells.map((c, i) => (
+        <button
+          key={i}
+          className={`${c ? 'c-' + c : ''} ${last === i ? 'last' : ''}`}
+          disabled={!onFire || c === 'x' || c === 'o' || c === 'k'}
+          onClick={() => onFire?.(i)}
+          aria-label={`Ô ${String.fromCharCode(65 + Math.floor(i / size))}${(i % size) + 1}`}
+        >
+          {c === 'o' ? '•' : c === 'x' || c === 'k' ? '✕' : ''}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function BanTau({ s }: { s: any }) {
+  const myTurn = s.playing && s.winner === -1 && s.turn === s.you
+  const last = s.last
+  const lastMsg = last && (last.by === s.you
+    ? (last.result === 'miss' ? 'Bồ bắn trượt' : last.result === 'sunk' ? 'Bồ bắn chìm một tàu 💥' : 'Trúng rồi, bắn tiếp đi')
+    : (last.result === 'miss' ? 'Người lạ bắn trượt' : last.result === 'sunk' ? 'Người lạ bắn chìm tàu của bồ' : 'Người lạ bắn trúng tàu bồ'))
+  if (!s.playing) {
+    return (
+      <>
+        <div className={`turn ${s.ready ? '' : 'mine'}`}>{gameStatus('tau', s)}</div>
+        <Sea cells={s.mine} size={s.size} />
+        <p className="mut" style={{ textAlign: 'center', fontSize: 13 }}>
+          4 tàu: dài 4, 3, 2, 2 ô. {s.peerReady ? 'Người lạ sẵn sàng rồi.' : 'Người lạ đang xếp tàu.'}
+        </p>
+        {!s.ready && (
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
+            <button className="btn" onClick={() => alo.move({ shuffle: true })}>Xếp lại</button>
+            <button className="btn solid" onClick={() => alo.move({ ready: true })}>Sẵn sàng</button>
+          </div>
+        )}
+      </>
+    )
+  }
+  return (
+    <>
+      <div className={`turn ${myTurn || s.winner === s.you ? 'mine' : ''}`}>{gameStatus('tau', s)}</div>
+      {lastMsg && s.winner === -1 && <p className="mut" style={{ textAlign: 'center', fontSize: 13, margin: '-4px 0 10px' }}>{lastMsg}</p>}
+      <p className="sea-label">Biển người lạ · còn {s.left}/{s.ships} tàu</p>
+      <Sea cells={s.theirs} size={s.size} onFire={myTurn ? (i) => alo.move({ cell: i }) : undefined} last={last && last.by === s.you ? last.cell : undefined} />
+      <p className="sea-label">Biển của bồ</p>
+      <Sea cells={s.mine} size={s.size} small last={last && last.by !== s.you ? last.cell : undefined} />
+      <Rematch kind="tau" s={s} />
     </>
   )
 }

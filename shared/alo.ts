@@ -20,7 +20,7 @@ import {
 } from './storage'
 import { DEFAULT_NAMES, type NameLists, isAvatar, pickAvatar, pickName } from './names'
 
-export type GameKind = 'ttt' | 'c4' | 'rps' | 'wyr' | 'noitu' | 'doanso' | 'nhanh'
+export type GameKind = 'ttt' | 'c4' | 'rps' | 'wyr' | 'noitu' | 'doanso' | 'nhanh' | 'tau'
 
 export type Status = 'connecting' | 'idle' | 'searching' | 'chatting' | 'ended' | 'banned'
 
@@ -82,7 +82,7 @@ let wsURL = (): string => {
   return `${loc.protocol === 'https:' ? 'wss:' : 'ws:'}//${loc.host}/ws`
 }
 
-export type Sound = 'match' | 'msg' | 'tap' | 'turn' | 'win' | 'lose' | 'reveal' | 'invite' | 'go'
+export type Sound = 'match' | 'msg' | 'tap' | 'turn' | 'win' | 'lose' | 'reveal' | 'invite' | 'go' | 'splash' | 'boom' | 'sunk'
 let onSound: (s: Sound) => void = () => {}
 
 /** Point the client at a server, e.g. configure({ wsUrl: () => 'wss://lo1234.vn/ws' }), and/or hook up sounds. */
@@ -94,10 +94,14 @@ export function gameSound(kind: GameKind, prev: any, next: any): Sound | null {
   if ('winner' in next && over(next.winner) && !(prev && prev.winner === next.winner)) {
     return next.winner === 2 ? 'reveal' : next.winner === you ? 'win' : 'lose'
   }
+  if (kind === 'tau' && next.last && JSON.stringify(next.last) !== JSON.stringify(prev?.last)) {
+    return next.last.result === 'miss' ? 'splash' : next.last.result === 'sunk' ? 'sunk' : 'boom'
+  }
   if ((kind === 'rps' || kind === 'wyr' || kind === 'nhanh') && next.last && JSON.stringify(next.last) !== JSON.stringify(prev?.last)) {
     if (kind === 'wyr') return 'reveal'
     return next.last.winner === 2 ? 'reveal' : next.last.winner === you ? 'win' : 'lose'
   }
+  if (kind === 'tau' && !next.playing) return null
   if ('turn' in next && next.turn === you && !over(next.winner) && (!prev || prev.turn !== you || over(prev.winner))) return 'turn'
   return null
 }

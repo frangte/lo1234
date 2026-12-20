@@ -345,3 +345,14 @@ input, textarea { font: inherit; color: inherit; }
 .nh-pad { width: 100%; height: 180px; border-radius: 20px; font-size: 22px; font-weight: 800; background: var(--soft-2); color: var(--fg); touch-action: manipulation; user-select: none; transition: background .08s; }
 .nh-pad.go { background: var(--online); color: #fff; }
 .nh-pad.sent { background: var(--soft); color: var(--mut); font-weight: 600; font-size: 16px; }
+.sea { display: grid; gap: 3px; padding: 6px; border-radius: 14px; background: var(--soft); max-width: 360px; margin: 0 auto 10px; }
+.sea.small { max-width: 200px; gap: 2px; padding: 4px; }
+.sea button { aspect-ratio: 1; border-radius: 5px; background: var(--bg); font-weight: 800; font-size: 14px; color: var(--fg); display: grid; place-items: center; padding: 0; }
+.sea.small button { border-radius: 3px; font-size: 9px; }
+.sea button:not(:disabled):hover { background: var(--soft-2); }
+.sea button.c-s { background: var(--mut); }
+.sea button.c-x { background: var(--fg); color: var(--bg); }
+.sea button.c-k { background: var(--danger); color: #fff; }
+.sea button.c-o { color: var(--mut); }
+.sea button.last { box-shadow: 0 0 0 2px var(--fg) inset; }
+.sea-label { margin: 6px 0 6px; font-size: 13px; font-weight: 600; color: var(--mut); text-align: center; }

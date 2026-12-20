@@ -11,7 +11,7 @@ class Sounds {
     await AudioPlayer.global.setAudioContext(AudioContextConfig(respectSilence: true).build());
   }
 
-  /// [name]: match, msg, tap, turn, win, lose, reveal, invite, go.
+  /// [name]: match, msg, tap, turn, win, lose, reveal, invite, go, splash, boom, sunk.
   static Future<void> play(String name) async {
     try {
       await _init();
@@ -34,11 +34,16 @@ String? gameSound(String kind, Map<String, dynamic>? prev, Map<String, dynamic> 
   if (next.containsKey('winner') && w >= 0 && (prev == null || pw != w)) {
     return w == 2 ? 'reveal' : (w == you ? 'win' : 'lose');
   }
+  if (kind == 'tau' && next['last'] is Map && next['last'].toString() != prev?['last'].toString()) {
+    final r = (next['last'] as Map)['result'];
+    return r == 'miss' ? 'splash' : (r == 'sunk' ? 'sunk' : 'boom');
+  }
   if ((kind == 'rps' || kind == 'wyr' || kind == 'nhanh') && next['last'] != null && next['last'].toString() != prev?['last'].toString()) {
     if (kind == 'wyr') return 'reveal';
     final lw = next['last'] is Map ? asInt((next['last'] as Map)['winner']) : -1;
     return lw == 2 ? 'reveal' : (lw == you ? 'win' : 'lose');
   }
+  if (kind == 'tau' && next['playing'] != true) return null;
   if (next.containsKey('turn') && asInt(next['turn']) == you && w < 0 &&
       (prev == null || asInt(prev['turn']) != you || pw >= 0)) {
     return 'turn';

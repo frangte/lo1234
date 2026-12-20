@@ -63,3 +63,4 @@ Mỗi frame là JSON, có field `t` là loại tin.
 | `noitu` (Nối từ) | `{word}` từ 2 tiếng, `{giveup:true}` chịu thua, `{next:true}` ván mới | `words, by, need, count, turn, winner, score, round, you`. Lỗi: `word_format`, `word_chain`, `word_used` (gửi qua `game_error`) |
 | `doanso` (Đoán số 1–100) | `{n}`, `{next:true}` | `lo, hi, guesses[{by,n,hint}], turn, winner, score, round, you`, `secret` chỉ có khi đã trúng |
 | `nhanh` (Ai nhanh hơn) | `{round, ms}` hoặc `{round, early:true}` | `round, delay` (ms chờ trước khi bấm), `tapped, peerTapped, last{ms,winner}, score, target, winner, you`. Ai đủ 3 điểm thắng |
+| `tau` (Bắn tàu, biển 8x8, tàu 4-3-2-2) | `{shuffle:true}` xếp lại, `{ready:true}`, `{cell}` bắn (0–63). Bắn trúng được bắn tiếp | `size, mine[], theirs[]` (mỗi ô: `""` nước, `s` tàu, `x` trúng, `o` trượt, `k` tàu chìm; tàu người lạ chỉ lộ khi hết ván), `ready, peerReady, playing, turn, winner, last{by,cell,result}, left, ships, you` |
