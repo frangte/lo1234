@@ -112,10 +112,12 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   ),
                 ),
                 Expanded(
-                  child: ListView(
+                  child: CustomScrollView(
                     controller: _scroll,
-                    padding: EdgeInsets.fromLTRB(20, narrow ? 24 : 56, 20, 0),
-                    children: [
+                    slivers: [
+                      SliverPadding(
+                        padding: EdgeInsets.fromLTRB(20, narrow ? 24 : 56, 20, 0),
+                        sliver: SliverList.list(children: [
                       // hero
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.end,
@@ -199,8 +201,16 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                         ],
                       ),
                       const SizedBox(height: 40),
-                      // footer
-                      Padding(
+                        ]),
+                      ),
+                      // footer: pinned to the bottom when the page is shorter than the screen
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: Align(
+                          alignment: Alignment.bottomLeft,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 20),
+                            child: Padding(
                         padding: const EdgeInsets.only(top: 28, bottom: 36),
                         child: Wrap(
                           spacing: 18,
@@ -213,6 +223,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                             Text('Hỗ trợ: hotro@lo1234.vn', style: TextStyle(color: t.mut, fontSize: 13)),
                             Text('© ${DateTime.now().year} lo1234 · 18+', style: TextStyle(color: t.mut, fontSize: 13)),
                           ],
+                        ),
+                      ),
+                          ),
                         ),
                       ),
                     ],
