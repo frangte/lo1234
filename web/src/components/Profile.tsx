@@ -23,8 +23,9 @@ export function ProfileCard() {
       <div className="profile-name">
         <span className="mut">Người lạ sẽ thấy bồ là</span>
         <div className="profile-name-row">
+          {s.profile.avatar && <span className="av xs av-pic"><img src={`/mascot/${s.profile.avatar}.svg`} alt="" className="av-img" /></span>}
           <b>{name || '…'}</b>
-          <button className="icon-btn" aria-label="Đổi tên khác" title="Đổi tên khác" onClick={() => alo.rerollName()}>
+          <button className="icon-btn" aria-label="Đổi tên và avatar khác" title="Đổi tên và avatar khác" onClick={() => alo.rerollName()}>
             <Dices size={20} />
           </button>
         </div>

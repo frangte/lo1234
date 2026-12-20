@@ -13,3 +13,11 @@ export function pickName(lists: NameLists, gender: Gender, not = ''): string {
 }
 
 export const genderName = (g: Gender) => (g === 'nam' ? 'Nam' : g === 'nu' ? 'Nữ' : '')
+
+/** Avatars are the mascot moods (files in /mascot). */
+export const AVATARS = ['vui', 'cuoi', 'buon', 'ngacnhien', 'yeu', 'ngu', 'gian', 'nhay'] as const
+export const isAvatar = (a: unknown): a is string => typeof a === 'string' && (AVATARS as readonly string[]).includes(a)
+export function pickAvatar(not = ''): string {
+  const pool = AVATARS.filter((a) => a !== not)
+  return pool[Math.floor(Math.random() * pool.length)]
+}

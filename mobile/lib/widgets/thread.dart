@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import '../core/models.dart';
 import 'tokens.dart';
 import 'typing_dots.dart';
@@ -32,20 +33,26 @@ class SysLine extends StatelessWidget {
   }
 }
 
-/// Small round stranger avatar (ghost-ish face).
+/// Small round stranger avatar: their mascot mood, or a plain face if unknown.
 class StrangerAvatar extends StatelessWidget {
   final bool visible;
-  const StrangerAvatar({super.key, this.visible = true});
+  final String mood; // '' = unknown
+  const StrangerAvatar({super.key, this.visible = true, this.mood = ''});
 
   @override
   Widget build(BuildContext context) {
     final t = Tokens.of(context);
+    final pic = mood.isNotEmpty;
     return Container(
       width: 28,
       height: 28,
-      decoration: BoxDecoration(color: visible ? t.soft2 : Colors.transparent, shape: BoxShape.circle),
+      decoration: BoxDecoration(color: !visible ? Colors.transparent : t.soft2, shape: BoxShape.circle),
       alignment: Alignment.center,
-      child: visible ? Icon(Icons.sentiment_satisfied_alt, size: 16, color: t.fg) : null,
+      child: !visible
+          ? null
+          : pic
+              ? SvgPicture.asset('assets/mascot/$mood.svg', width: 24, height: 24, excludeFromSemantics: true)
+              : Icon(Icons.sentiment_satisfied_alt, size: 16, color: t.fg),
     );
   }
 }
@@ -56,7 +63,8 @@ class Thread extends StatefulWidget {
   final bool typing;
   final Widget? top;
   final Widget? bottom;
-  const Thread({super.key, required this.lines, this.typing = false, this.top, this.bottom});
+  final String avatar; // stranger's mascot mood
+  const Thread({super.key, required this.lines, this.typing = false, this.top, this.bottom, this.avatar = ''});
 
   @override
   State<Thread> createState() => _ThreadState();
@@ -139,12 +147,13 @@ class _ThreadState extends State<Thread> {
             joinTop: sameAsPrev,
             joinBottom: sameAsNext,
             last: !sameAsNext,
+            avatar: widget.avatar,
           ),
         ],
       ));
     }
     if (typing) {
-      items.add(const Bubble(key: ValueKey('typing'), me: false, typing: true, last: true));
+      items.add(Bubble(key: const ValueKey('typing'), me: false, typing: true, last: true, avatar: widget.avatar));
     }
     if (widget.bottom != null) items.add(widget.bottom!);
 
@@ -165,9 +174,11 @@ class Bubble extends StatelessWidget {
   final bool joinBottom;
   final bool last;
   final bool typing;
+  final String avatar;
   const Bubble({
     super.key,
     required this.me,
+    this.avatar = '',
     this.text = '',
     this.joinTop = false,
     this.joinBottom = false,
@@ -193,7 +204,7 @@ class Bubble extends StatelessWidget {
         mainAxisAlignment: me ? MainAxisAlignment.end : MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          if (!me) ...[StrangerAvatar(visible: !joinBottom), const SizedBox(width: 8)],
+          if (!me) ...[StrangerAvatar(visible: !joinBottom, mood: avatar), const SizedBox(width: 8)],
           Flexible(
             child: ConstrainedBox(
               constraints: BoxConstraints(maxWidth: maxW),

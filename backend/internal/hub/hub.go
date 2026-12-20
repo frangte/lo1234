@@ -36,6 +36,7 @@ type In struct {
 	Hide   bool            `json:"hide,omitempty"`
 	Name   string          `json:"name,omitempty"`
 	Gender string          `json:"gender,omitempty"`
+	Avatar string          `json:"avatar,omitempty"`
 }
 
 // RegionWait is how long someone who prefers their own province waits before
@@ -216,7 +217,7 @@ func (h *Hub) find(c *Client, in *In) {
 	if region.Valid(in.Region) {
 		c.region, c.same = in.Region, in.Same
 	}
-	c.name, c.gender = cleanName(in.Name), cleanGender(in.Gender)
+	c.name, c.gender, c.avatar = cleanName(in.Name), cleanGender(in.Gender), cleanAvatar(in.Avatar)
 	c.since = time.Now()
 	for i, w := range h.queue {
 		if !h.compatible(c, w, c.since) {
@@ -286,7 +287,7 @@ func (h *Hub) match(a, b *Client) {
 // matched is what someone learns about their new stranger: the profile the
 // stranger chose on their own device. None of it is stored.
 func matched(peer *Client) map[string]any {
-	return map[string]any{"t": "matched", "country": peer.country, "region": shownRegion(peer), "name": peer.name, "gender": peer.gender}
+	return map[string]any{"t": "matched", "country": peer.country, "region": shownRegion(peer), "name": peer.name, "gender": peer.gender, "avatar": peer.avatar}
 }
 
 const maxNameRunes = 40
@@ -306,6 +307,16 @@ func cleanName(s string) string {
 		n++
 	}
 	return strings.TrimSpace(b.String())
+}
+
+// avatars are the mascot moods every client ships (web/public/mascot, mobile/assets/mascot).
+var avatars = map[string]bool{"vui": true, "cuoi": true, "buon": true, "ngacnhien": true, "yeu": true, "ngu": true, "gian": true, "nhay": true}
+
+func cleanAvatar(s string) string {
+	if avatars[s] {
+		return s
+	}
+	return ""
 }
 
 func cleanGender(s string) string {

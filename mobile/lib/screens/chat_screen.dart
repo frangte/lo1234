@@ -263,6 +263,7 @@ class _ChatScreenState extends State<ChatScreen> {
         final end = c.end;
         content = Thread(
           lines: c.lines,
+          avatar: c.peerAvatar,
           typing: c.peerTyping && inChat,
           top: SysLine(
             child: Text.rich(

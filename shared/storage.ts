@@ -129,8 +129,8 @@ export const loadPrefs = (): Prefs => ({ region: '', same: false, hide: false, .
 export const savePrefs = (p: Prefs) => write(K.prefs, p)
 
 /** Who I am to strangers. Lives only on this device; sent with each "find" and never stored by the server. */
-export type Profile = { name: string; gender: 'nam' | 'nu' | '' }
-export const loadProfile = (): Profile => ({ name: '', gender: '', ...read<Partial<Profile>>(K.profile, {}) })
+export type Profile = { name: string; gender: 'nam' | 'nu' | ''; avatar: string }
+export const loadProfile = (): Profile => ({ name: '', gender: '', avatar: '', ...read<Partial<Profile>>(K.profile, {}) })
 export const saveProfile = (p: Profile) => write(K.profile, p)
 
 /** Last name lists fetched from the server. */

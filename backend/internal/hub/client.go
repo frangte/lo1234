@@ -41,6 +41,7 @@ type Client struct {
 	hide      bool      // don't show my province to strangers
 	name      string    // display name picked on the device, sent with "find"
 	gender    string    // "nam" | "nu" | ""
+	avatar    string    // mascot mood picked on the device
 	pairs     map[string]bool
 
 	sendMu sync.Mutex

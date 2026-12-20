@@ -43,3 +43,11 @@ String pickName(Map<String, List<String>> lists, String gender, {String not = ''
 }
 
 String genderName(String g) => g == 'nam' ? 'Nam' : (g == 'nu' ? 'Nữ' : '');
+
+/// Avatars are the mascot moods (assets/mascot/<mood>.svg).
+const avatars = ['vui', 'cuoi', 'buon', 'ngacnhien', 'yeu', 'ngu', 'gian', 'nhay'];
+bool isAvatar(Object? a) => a is String && avatars.contains(a);
+String pickAvatar({String not = ''}) {
+  final pool = avatars.where((a) => a != not).toList();
+  return pool[_rng.nextInt(pool.length)];
+}

@@ -12,15 +12,15 @@ func TestProfileShownToPeer(t *testing.T) {
 	url, _ := setup(t)
 	a := dial(t, url, "pppppppppppppppppppp")
 	b := dial(t, url, "qqqqqqqqqqqqqqqqqqqq")
-	a.send(map[string]any{"t": "find", "name": "  anh Minh Dưa Lưới\u202e ", "gender": "nam", "region": "hcm"})
+	a.send(map[string]any{"t": "find", "name": "  anh Minh Dưa Lưới\u202e ", "gender": "nam", "region": "hcm", "avatar": "yeu"})
 	a.expect("searching")
-	b.send(map[string]any{"t": "find", "name": strings.Repeat("x", 99), "gender": "robot"})
+	b.send(map[string]any{"t": "find", "name": strings.Repeat("x", 99), "gender": "robot", "avatar": "../../etc"})
 	mb := b.expect("matched")
-	if mb["name"] != "anh Minh Dưa Lưới" || mb["gender"] != "nam" || mb["region"] != "hcm" {
+	if mb["name"] != "anh Minh Dưa Lưới" || mb["gender"] != "nam" || mb["region"] != "hcm" || mb["avatar"] != "yeu" {
 		t.Fatalf("b sees %v", mb)
 	}
 	ma := a.expect("matched")
-	if ma["name"] != strings.Repeat("x", maxNameRunes) || ma["gender"] != "" {
+	if ma["name"] != strings.Repeat("x", maxNameRunes) || ma["gender"] != "" || ma["avatar"] != "" {
 		t.Fatalf("a sees %v", ma)
 	}
 }

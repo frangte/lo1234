@@ -25,6 +25,8 @@ class AloClient extends ChangeNotifier {
   String peerGender = ''; // 'nam' | 'nu' | ''
   String myName = ''; // my random display name, kept on this device only
   String myGender = ''; // 'nam' | 'nu' | '' (not saying)
+  String myAvatar = ''; // mascot mood shown to strangers
+  String peerAvatar = ''; // the stranger's mascot mood ('' = unknown)
   String guess = ''; // province code guessed by the server from IP
   Prefs prefs = const Prefs();
   EndInfo? end;
@@ -121,6 +123,8 @@ class AloClient extends ChangeNotifier {
             final g = j['gender'];
             myName = n is String ? n : '';
             myGender = g == 'nam' || g == 'nu' ? g as String : '';
+            final a = j['avatar'];
+            myAvatar = isAvatar(a) ? a as String : '';
           }
         } catch (_) {
           /* bad stored profile: pick a new one */
@@ -141,7 +145,12 @@ class AloClient extends ChangeNotifier {
       // Storage unavailable: run with an ephemeral id.
       if (_deviceId.isEmpty) _deviceId = _hex(16);
     }
-    if (myName.isEmpty) setProfile(name: pickName(_names, myGender));
+    if (myName.isEmpty || !isAvatar(myAvatar)) {
+      setProfile(
+        name: myName.isEmpty ? pickName(_names, myGender) : myName,
+        avatar: isAvatar(myAvatar) ? myAvatar : pickAvatar(),
+      );
+    }
     _notify();
     _connect();
     unawaited(_loadNames());
@@ -183,19 +192,20 @@ class AloClient extends ChangeNotifier {
   }
 
   /// Change my name/gender. Changing gender alone picks a name from that list.
-  void setProfile({String? name, String? gender}) {
+  void setProfile({String? name, String? gender, String? avatar}) {
     if (gender != null && gender != myGender && name == null) {
       name = pickName(_names, gender);
     }
     myGender = gender ?? myGender;
     myName = name ?? myName;
-    _sp?.setString(_kProfile, jsonEncode({'name': myName, 'gender': myGender}));
+    myAvatar = avatar ?? myAvatar;
+    _sp?.setString(_kProfile, jsonEncode({'name': myName, 'gender': myGender, 'avatar': myAvatar}));
     _notify();
     if (status == Status.searching) _sendFind();
   }
 
-  /// Roll a new random name.
-  void rerollName() => setProfile(name: pickName(_names, myGender, not: myName));
+  /// Roll a new random name and avatar.
+  void rerollName() => setProfile(name: pickName(_names, myGender, not: myName), avatar: pickAvatar(not: myAvatar));
 
   // ---------- connection ----------
 
@@ -316,6 +326,7 @@ class AloClient extends ChangeNotifier {
     peerRegion = '';
     peerName = '';
     peerGender = '';
+    peerAvatar = '';
     _notify();
     _sendFind();
   }
@@ -328,6 +339,7 @@ class AloClient extends ChangeNotifier {
       'hide': prefs.hide,
       'name': myName,
       'gender': myGender,
+      'avatar': myAvatar,
     });
   }
 
@@ -449,6 +461,7 @@ class AloClient extends ChangeNotifier {
         peerRegion = _str(m['region']);
         peerName = _str(m['name']);
         peerGender = const {'nam', 'nu'}.contains(m['gender']) ? m['gender'] as String : '';
+        peerAvatar = isAvatar(m['avatar']) ? m['avatar'] as String : '';
         lines = [];
         _notify();
       case 'msg':

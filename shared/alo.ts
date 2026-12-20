@@ -18,7 +18,7 @@ import {
   loadNameLists,
   saveNameLists,
 } from './storage'
-import { DEFAULT_NAMES, type NameLists, pickName } from './names'
+import { DEFAULT_NAMES, type NameLists, isAvatar, pickAvatar, pickName } from './names'
 
 export type GameKind = 'ttt' | 'c4' | 'rps' | 'wyr'
 
@@ -36,6 +36,7 @@ export type State = {
   peerRegion: string
   peerName: string
   peerGender: 'nam' | 'nu' | ''
+  peerAvatar: string
   profile: Profile
   guess: string
   prefs: Prefs
@@ -61,6 +62,7 @@ const initial = (): State => ({
   peerRegion: '',
   peerName: '',
   peerGender: '',
+  peerAvatar: '',
   profile: loadProfile(),
   guess: '',
   prefs: loadPrefs(),
@@ -161,7 +163,7 @@ export class AloClient {
     if (this.state.status === 'chatting') saveLastChat(this.state.lines)
     this.set({
       status: 'searching', lines: [], end: null, peerTyping: false, keep: 'none',
-      game: null, gameInvite: null, peerCountry: '', peerRegion: '', peerName: '', peerGender: '',
+      game: null, gameInvite: null, peerCountry: '', peerRegion: '', peerName: '', peerGender: '', peerAvatar: '',
     })
     this.sendFind()
   }
@@ -169,13 +171,16 @@ export class AloClient {
   private sendFind() {
     const p = this.state.prefs
     const me = this.state.profile
-    this.send({ t: 'find', region: p.region, same: p.same && !!p.region, hide: p.hide, name: me.name, gender: me.gender })
+    this.send({ t: 'find', region: p.region, same: p.same && !!p.region, hide: p.hide, name: me.name, gender: me.gender, avatar: me.avatar })
   }
 
   // ---------- profile (kept on this device only) ----------
 
   private ensureProfile() {
-    if (!this.state.profile.name) this.setProfile({ name: pickName(this.names, this.state.profile.gender) })
+    const p = this.state.profile
+    if (!p.name || !isAvatar(p.avatar)) {
+      this.setProfile({ name: p.name || pickName(this.names, p.gender), avatar: isAvatar(p.avatar) ? p.avatar : pickAvatar() })
+    }
   }
 
   /** Fetch the current name lists from the server; keep the cached/built-in ones if that fails. */
@@ -203,9 +208,10 @@ export class AloClient {
     if (this.state.status === 'searching') this.sendFind()
   }
 
-  /** Roll a new random name. */
+  /** Roll a new random name and avatar. */
   rerollName() {
-    this.setProfile({ name: pickName(this.names, this.state.profile.gender, this.state.profile.name) })
+    const p = this.state.profile
+    this.setProfile({ name: pickName(this.names, p.gender, p.name), avatar: pickAvatar(p.avatar) })
   }
 
   /** Change province preferences; a running search restarts with them. */
@@ -345,6 +351,7 @@ export class AloClient {
         this.set({
           status: 'chatting', peerCountry: m.country || '', peerRegion: m.region || '', lines: [],
           peerName: typeof m.name === 'string' ? m.name : '', peerGender: m.gender === 'nam' || m.gender === 'nu' ? m.gender : '',
+          peerAvatar: isAvatar(m.avatar) ? m.avatar : '',
         })
         break
       case 'msg':

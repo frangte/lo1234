@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../core/alo_client.dart';
 import '../core/names.dart';
@@ -31,6 +32,16 @@ class ProfileCard extends StatelessWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (c.myAvatar.isNotEmpty) ...[
+                    Container(
+                      width: 28,
+                      height: 28,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: Tokens.of(context).soft2, shape: BoxShape.circle),
+                      child: SvgPicture.asset('assets/mascot/${c.myAvatar}.svg', width: 24, height: 24, excludeFromSemantics: true),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
                   Flexible(
                     child: Text(
                       c.myName.isEmpty ? '…' : c.myName,
@@ -39,7 +50,7 @@ class ProfileCard extends StatelessWidget {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Đổi tên khác',
+                    tooltip: 'Đổi tên và avatar khác',
                     icon: Icon(Icons.casino_outlined, color: t.fg, size: 22),
                     onPressed: c.rerollName,
                   ),

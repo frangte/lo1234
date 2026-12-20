@@ -63,7 +63,7 @@ export default function Chat() {
           showThread ? (
             <>
               <span className="peer-name">{s.peerName || 'Người lạ'}</span>{' '}
-              {!s.peerRegion && flag(s.peerCountry)}{' '}
+              {!s.peerRegion && s.peerCountry && flag(s.peerCountry)}{' '}
               {inChat && <span className="dot" aria-label="đang on" />}
             </>
           ) : review ? (
@@ -105,7 +105,10 @@ export default function Chat() {
         {showThread && (
           <Thread
             lines={s.lines}
-            peer={s.peerName ? { ...STRANGER, name: s.peerName } : STRANGER}
+            peer={{
+              name: s.peerName || STRANGER.name,
+              avatar: s.peerAvatar ? <img src={`/mascot/${s.peerAvatar}.svg`} alt="" className="av-img" /> : STRANGER.avatar,
+            }}
             typing={s.peerTyping && inChat}
             top={
               <div className="sys">
