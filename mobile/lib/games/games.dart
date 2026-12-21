@@ -7,6 +7,7 @@ import 'package:lottie/lottie.dart';
 import '../core/alo_client.dart';
 import '../core/models.dart';
 import '../core/sounds.dart';
+import '../widgets/tokens.dart';
 
 // ---------------------------------------------------------------------------
 // Game catalogue
@@ -17,16 +18,20 @@ class _GameInfo {
   final String name;
   final String desc;
   final IconData icon;
-  const _GameInfo(this.kind, this.name, this.desc, this.icon);
+
+  /// No longer offered in the picker, but still playable if a game of it starts (older apps can invite).
+  final bool hidden;
+  const _GameInfo(this.kind, this.name, this.desc, this.icon, {this.hidden = false});
 }
 
 const List<_GameInfo> _games = [
-  _GameInfo('ttt', 'Cờ ca-rô', 'Ba ô thẳng hàng là thắng', Icons.grid_3x3),
+  _GameInfo('caro', 'Ca-rô 15×15', 'Năm con thẳng hàng là thắng', Icons.tag),
+  _GameInfo('ttt', 'Ca-rô 3×3', 'Ba ô thẳng hàng là thắng', Icons.grid_3x3),
   _GameInfo('c4', 'Thả 4', 'Thả quân, nối 4 viên', Icons.circle_outlined),
-  _GameInfo('rps', 'Oẳn tù tì', 'Búa, bao, kéo. Ra cùng lúc', Icons.back_hand_outlined),
+  _GameInfo('rps', 'Oẳn tù tì', 'Búa, bao, kéo. Ra cùng lúc', Icons.back_hand_outlined, hidden: true),
   _GameInfo('wyr', 'Bạn chọn cái nào?', 'Xem hai bồ hợp nhau cỡ nào', Icons.balance),
   _GameInfo('noitu', 'Nối từ', 'Tiếng cuối của từ trước là tiếng đầu từ sau', Icons.link),
-  _GameInfo('doanso', 'Đoán số', 'Số bí mật từ 1 tới 100, ai trúng trước thắng', Icons.tag),
+  _GameInfo('doanso', 'Đoán số', 'Số bí mật từ 1 tới 100, ai trúng trước thắng', Icons.tag, hidden: true),
   _GameInfo('nhanh', 'Ai nhanh hơn', 'Màn hình xanh là bấm liền, 3 điểm thắng', Icons.bolt),
   _GameInfo('tau', 'Bắn tàu', 'Bắn chìm hết tàu của người lạ trước', Icons.anchor),
 ];
@@ -77,7 +82,7 @@ int _intAt(dynamic list, int i) {
 /// One-line status for the bar above the chat, e.g. "Tới lượt bồ", "2 : 1 · tới bồ ra tay".
 String gameStatus(String kind, Map<String, dynamic> s) {
   final you = _int(s['you'], 0);
-  if (kind == 'ttt' || kind == 'c4') {
+  if (kind == 'ttt' || kind == 'c4' || kind == 'caro') {
     final winner = _int(s['winner']);
     if (winner == 2) return 'Hoà rồi';
     if (winner == you) return 'Bồ thắng rồi 🏆';
@@ -136,7 +141,7 @@ class GamePicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rows = <Widget>[];
-    final list = _games.where((g) => only == null || only!.contains(g.kind)).toList();
+    final list = _games.where((g) => !g.hidden && (only == null || only!.contains(g.kind))).toList();
     for (var i = 0; i < list.length; i++) {
       final g = list[i];
       rows.add(_PickerRow(
@@ -233,6 +238,8 @@ class GameBoard extends StatelessWidget {
         return _TicTacToe(client: client, s: s);
       case 'c4':
         return _ConnectFour(client: client, s: s);
+      case 'caro':
+        return _Caro(client: client, s: s);
       case 'rps':
         return _RockPaper(client: client, s: s);
       case 'wyr':
@@ -509,6 +516,132 @@ class _ConnectFour extends StatelessWidget {
   static int _intAt2(List<dynamic> rows, int r, int c) {
     final row = _list(rows[r]);
     return c < row.length ? _int(row[c]) : -1;
+  }
+}
+
+/// Ca-rô 15×15. Cells are small on a phone, so the first tap only marks the cell and the second places.
+class _Caro extends StatefulWidget {
+  final AloClient client;
+  final Map<String, dynamic> s;
+  const _Caro({required this.client, required this.s});
+
+  @override
+  State<_Caro> createState() => _CaroState();
+}
+
+class _CaroState extends State<_Caro> {
+  int _pick = -1; // r * 100 + c of the marked cell
+
+  @override
+  void didUpdateWidget(_Caro old) {
+    super.didUpdateWidget(old);
+    if (old.s['last'].toString() != widget.s['last'].toString() || old.s['turn'] != widget.s['turn']) _pick = -1;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.s;
+    final you = _int(s['you'], 0);
+    final myTurn = _int(s['winner']) == -1 && _int(s['turn']) == you;
+    final rows = _list(s['board']);
+    final n = rows.length;
+    final winCells = <int>{};
+    for (final p in _list(s['line'])) {
+      final pl = _list(p);
+      if (pl.length >= 2) winCells.add(_int(pl[0]) * 100 + _int(pl[1]));
+    }
+    final lastL = _list(s['last']);
+    final last = lastL.length >= 2 ? _int(lastL[0]) * 100 + _int(lastL[1]) : -1;
+    final ink = _ink(context);
+    final red = Tokens.of(context).danger;
+    String mark(int v) => v == 0 ? 'X' : (v == 1 ? 'O' : '');
+
+    void tap(int r, int c) {
+      final key = r * 100 + c;
+      if (_pick == key) {
+        setState(() => _pick = -1);
+        widget.client.move({'r': r, 'c': c});
+      } else {
+        setState(() => _pick = key);
+      }
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _TurnBar(s: s),
+        _Hint('Bồ đánh ${mark(you)}. ${myTurn && _pick >= 0 ? 'Chạm lần nữa để đặt' : 'Năm con thẳng hàng là thắng'}'),
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 450),
+            child: AspectRatio(
+              aspectRatio: 1,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: _line(context),
+                  border: Border.all(color: _line(context)),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: LayoutBuilder(builder: (context, box) {
+                  final cell = (box.maxWidth - (n - 1)) / (n == 0 ? 1 : n);
+                  return Column(
+                    children: [
+                      for (var r = 0; r < n; r++) ...[
+                        if (r > 0) const SizedBox(height: 1),
+                        SizedBox(
+                          height: cell,
+                          child: Row(
+                            children: [
+                              for (var c = 0; c < n; c++) ...[
+                                if (c > 0) const SizedBox(width: 1),
+                                () {
+                                  final key = r * 100 + c;
+                                  final v = _ConnectFour._intAt2(rows, r, c);
+                                  final ghost = v == -1 && _pick == key && myTurn;
+                                  final win = winCells.contains(key);
+                                  final shown = ghost ? you : v;
+                                  return SizedBox(
+                                    width: cell,
+                                    height: cell,
+                                    child: GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: myTurn && v == -1 ? () => tap(r, c) : null,
+                                      child: Container(
+                                        alignment: Alignment.center,
+                                        color: win ? ink : (key == last || ghost ? Color.alphaBlend(_soft(context), _bg(context)) : _bg(context)),
+                                        child: Opacity(
+                                          opacity: ghost ? 0.4 : 1,
+                                          child: Text(
+                                            mark(shown),
+                                            style: TextStyle(
+                                              fontSize: cell * 0.62,
+                                              height: 1,
+                                              fontWeight: FontWeight.w700,
+                                              color: win ? _bg(context) : (shown == 1 ? red : ink),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                }(),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                  );
+                }),
+              ),
+            ),
+          ),
+        ),
+        _Rematch(client: widget.client, kind: 'caro', s: s),
+      ],
+    );
   }
 }
 

@@ -18,12 +18,12 @@ Mỗi frame là JSON, có field `t` là loại tin.
 | `call` | `pair` | rủ bồ quen tám lại (cả hai phải đang không tám với ai) |
 | `call_accept` / `call_decline` | `pair` | nhận / từ chối lời rủ (lời rủ hết hạn sau 45 giây) |
 | `call_cancel` | | huỷ lời rủ mình đã gửi |
-| `solo_start` | `game: ttt\|c4\|rps\|wyr\|doanso` | chơi với muffin (bot) trong lúc chờ ghép. Mình là người chơi 0 |
+| `solo_start` | `game: caro\|ttt\|c4\|wyr` (server vẫn nhận rps, doanso) | chơi với muffin (bot) trong lúc chờ ghép. Mình là người chơi 0 |
 | `solo_move` | `data` | nước đi, giống `game_move` |
 | `solo_quit` | | thôi chơi với muffin |
-| `game_invite` | `game: ttt\|c4\|rps\|wyr` | mời chơi (mời lại = phục thù) |
+| `game_invite` | `game: caro\|ttt\|c4\|rps\|wyr\|…` | mời chơi (mời lại = phục thù) |
 | `game_accept` / `game_decline` | | nhận / từ chối lời mời (người mời gửi decline = huỷ lời mời) |
-| `game_move` | `data` | ttt `{cell:0-8}`, c4 `{col:0-6}`, rps `{choice:rock\|paper\|scissors}`, wyr `{choice:a\|b}` |
+| `game_move` | `data` | caro `{r:0-14, c:0-14}` (15×15, 5 con thẳng hàng thắng, không xét chặn 2 đầu), ttt `{cell:0-8}`, c4 `{col:0-6}`, rps `{choice:rock\|paper\|scissors}`, wyr `{choice:a\|b}` |
 | `game_quit` | | thoát game |
 | `dm` | `pair, text, id` | nhắn cho bạn bè (`id` do client tạo, dùng để xác nhận đã gửi) |
 | `dm_typing` | `pair, on` | |

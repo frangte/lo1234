@@ -396,3 +396,12 @@ input, textarea { font: inherit; color: inherit; }
 .pill.has-lead { padding-left: 6px; }
 .pill .lead { width: 36px; height: 36px; border-radius: 18px; display: grid; place-items: center; color: var(--mut); flex-shrink: 0; }
 .pill .lead.on { color: var(--fg); background: var(--soft); }
+
+/* ---------- ca-rô 15×15 ---------- */
+.caro { display: grid; grid-template-columns: repeat(15, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; width: min(100%, 450px); margin: 0 auto; touch-action: manipulation; }
+.caro button { aspect-ratio: 1; background: var(--bg); display: grid; place-items: center; font-size: clamp(13px, 4.2vw, 20px); font-weight: 700; line-height: 1; padding: 0; color: var(--fg); }
+.caro button.p1 { color: var(--danger); }
+.caro button.last { background: var(--soft); }
+.caro button.win { background: var(--fg); color: var(--bg); }
+.caro button.ghost { opacity: .4; background: var(--soft); }
+.caro button:disabled { cursor: default; }

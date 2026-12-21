@@ -45,7 +45,7 @@ class GameState {
 bool soloGameNow = false;
 
 /// Games the muffin can play (backend/internal/game/bot.go).
-const soloGames = ['ttt', 'c4', 'rps', 'wyr', 'doanso'];
+const soloGames = ['caro', 'ttt', 'c4', 'wyr'];
 
 /// "Muốn tám tiếp": none → sent (I asked) / asked (they asked) → done (bồ quen).
 enum Keep { none, sent, asked, done }

@@ -5,13 +5,15 @@ import { playSound } from '../../lib/sound'
 import { LottieView } from '../LottieView'
 import { alo, type GameKind } from '../../lib/alo'
 
-export const GAMES: { kind: GameKind; name: string; desc: string; icon: React.ReactNode }[] = [
-  { kind: 'ttt', name: 'Cờ ca-rô', desc: 'Ba ô thẳng hàng là thắng', icon: <Grid3x3 size={22} /> },
+/** hidden: no longer offered, but still shown if a game of it is running (older apps can still invite). */
+export const GAMES: { kind: GameKind; name: string; desc: string; icon: React.ReactNode; hidden?: boolean }[] = [
+  { kind: 'caro', name: 'Ca-rô 15×15', desc: 'Năm con thẳng hàng là thắng', icon: <Hash size={22} /> },
+  { kind: 'ttt', name: 'Ca-rô 3×3', desc: 'Ba ô thẳng hàng là thắng', icon: <Grid3x3 size={22} /> },
   { kind: 'c4', name: 'Thả 4', desc: 'Thả quân, nối 4 viên', icon: <Circle size={22} /> },
-  { kind: 'rps', name: 'Oẳn tù tì', desc: 'Búa, bao, kéo. Ra cùng lúc', icon: <Hand size={22} /> },
+  { kind: 'rps', name: 'Oẳn tù tì', desc: 'Búa, bao, kéo. Ra cùng lúc', icon: <Hand size={22} />, hidden: true },
   { kind: 'wyr', name: 'Bạn chọn cái nào?', desc: 'Xem hai bồ hợp nhau cỡ nào', icon: <Scale size={22} /> },
   { kind: 'noitu', name: 'Nối từ', desc: 'Tiếng cuối của từ trước là tiếng đầu từ sau', icon: <Link2 size={22} /> },
-  { kind: 'doanso', name: 'Đoán số', desc: 'Số bí mật từ 1 tới 100, ai trúng trước thắng', icon: <Hash size={22} /> },
+  { kind: 'doanso', name: 'Đoán số', desc: 'Số bí mật từ 1 tới 100, ai trúng trước thắng', icon: <Hash size={22} />, hidden: true },
   { kind: 'nhanh', name: 'Ai nhanh hơn', desc: 'Màn hình xanh là bấm liền, 3 điểm thắng', icon: <Zap size={22} /> },
   { kind: 'tau', name: 'Bắn tàu', desc: 'Bắn chìm hết tàu của người lạ trước', icon: <Anchor size={22} /> },
 ]
@@ -24,7 +26,7 @@ export const gameName = (k: GameKind) => GAMES.find((g) => g.kind === k)?.name ?
 
 /** Short status line for the bar above the chat. */
 export function gameStatus(kind: GameKind, s: any): string {
-  if (kind === 'ttt' || kind === 'c4') {
+  if (kind === 'ttt' || kind === 'c4' || kind === 'caro') {
     if (s.winner === 2) return 'Hoà rồi'
     if (s.winner === s.you) return 'Bồ thắng rồi 🏆'
     if (s.winner >= 0) return 'Bồ thua mất tiêu'
@@ -50,7 +52,7 @@ export function gameStatus(kind: GameKind, s: any): string {
 export function GamePicker({ disabled, onPick, only }: { disabled: boolean; onPick: () => void; only?: GameKind[] }) {
   return (
     <div className="list">
-      {GAMES.filter((g) => !only || only.includes(g.kind)).map((g) => (
+      {GAMES.filter((g) => !g.hidden && (!only || only.includes(g.kind))).map((g) => (
         <button
           key={g.kind}
           disabled={disabled}
@@ -100,6 +102,7 @@ export function GameBoard({ kind, state }: { kind: GameKind; state: any }) {
       <ResultOverlay state={state} />
       {kind === 'ttt' && <TicTacToe s={state} />}
       {kind === 'c4' && <ConnectFour s={state} />}
+      {kind === 'caro' && <Caro s={state} />}
       {kind === 'rps' && <RockPaper s={state} />}
       {kind === 'wyr' && <WouldRather s={state} />}
       {kind === 'noitu' && <NoiTu s={state} />}
@@ -166,6 +169,49 @@ function ConnectFour({ s }: { s: any }) {
         )}
       </div>
       <Rematch kind="c4" s={s} />
+    </>
+  )
+}
+
+/** Caro 15×15. On touch the first tap only marks the cell, the second tap places, so a fat finger doesn't cost the game. */
+function Caro({ s }: { s: any }) {
+  const [pick, setPick] = useState<[number, number] | null>(null)
+  const myTurn = s.winner === -1 && s.turn === s.you
+  const isWin = (r: number, c: number) => s.line?.some((p: number[]) => p[0] === r && p[1] === c)
+  const mark = (v: number) => (v === 0 ? 'X' : v === 1 ? 'O' : '')
+  useEffect(() => setPick(null), [s.last?.[0], s.last?.[1], myTurn]) // eslint-disable-line react-hooks/exhaustive-deps
+  const tap = (r: number, c: number, mouse: boolean) => {
+    if (!myTurn || s.board[r][c] !== -1) return
+    if (mouse || (pick && pick[0] === r && pick[1] === c)) {
+      setPick(null)
+      alo.move({ r, c })
+    } else setPick([r, c])
+  }
+  return (
+    <>
+      <TurnBar s={s} />
+      <p className="mut" style={{ margin: '-4px 0 12px', textAlign: 'center', fontSize: 13 }}>
+        Bồ đánh {mark(s.you)}. {myTurn && pick ? 'Chạm lần nữa để đặt' : 'Năm con thẳng hàng là thắng'}
+      </p>
+      <div className="caro" role="grid" aria-label="Bàn ca-rô 15×15">
+        {s.board.map((row: number[], r: number) =>
+          row.map((v, c) => {
+            const ghost = v === -1 && pick?.[0] === r && pick?.[1] === c
+            return (
+              <button
+                key={`${r}-${c}`}
+                className={`${v >= 0 ? 'p' + v : ''} ${isWin(r, c) ? 'win' : ''} ${s.last[0] === r && s.last[1] === c ? 'last' : ''} ${ghost ? 'ghost p' + s.you : ''}`}
+                disabled={!myTurn || v !== -1}
+                onPointerUp={(e) => tap(r, c, e.pointerType === 'mouse')}
+                aria-label={`Hàng ${r + 1}, cột ${c + 1}${v >= 0 ? ', ' + mark(v) : ''}`}
+              >
+                {ghost ? mark(s.you) : mark(v)}
+              </button>
+            )
+          }),
+        )}
+      </div>
+      <Rematch kind="caro" s={s} />
     </>
   )
 }

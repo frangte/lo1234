@@ -8,7 +8,7 @@ import (
 // The bot plays both sides of every game it knows until the game ends.
 func TestBotFinishesGames(t *testing.T) {
 	rng := rand.New(rand.NewSource(1))
-	for _, kind := range []string{TicTacToe, ConnectFour, DoanSo} {
+	for _, kind := range []string{TicTacToe, ConnectFour, DoanSo, Caro} {
 		for n := 0; n < 50; n++ {
 			g := New(kind, rng)
 			for i := 0; ; i++ {

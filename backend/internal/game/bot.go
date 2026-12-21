@@ -12,7 +12,7 @@ import (
 // BotCan reports whether the muffin knows how to play kind.
 func BotCan(kind string) bool {
 	switch kind {
-	case TicTacToe, ConnectFour, RockPaper, WouldRather, DoanSo:
+	case TicTacToe, ConnectFour, RockPaper, WouldRather, DoanSo, Caro:
 		return true
 	}
 	return false
@@ -33,6 +33,12 @@ func BotMove(g Game, p int, rng *rand.Rand) (json.RawMessage, bool) {
 			return nil, false
 		}
 		m = map[string]int{"col": botC4(g, p, rng)}
+	case *caro:
+		if g.Winner != NoWinner || g.Turn != p {
+			return nil, false
+		}
+		r, c := botCaro(g, p, rng)
+		m = map[string]int{"r": r, "c": c}
 	case *rps:
 		if g.Pending[p] != "" {
 			return nil, false

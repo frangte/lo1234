@@ -23,14 +23,14 @@ import {
 } from './storage'
 import { DEFAULT_NAMES, type NameLists, isAvatar, pickAvatar, pickName } from './names'
 
-export type GameKind = 'ttt' | 'c4' | 'rps' | 'wyr' | 'noitu' | 'doanso' | 'nhanh' | 'tau'
+export type GameKind = 'ttt' | 'c4' | 'rps' | 'wyr' | 'noitu' | 'doanso' | 'nhanh' | 'tau' | 'caro'
 
 export type Status = 'connecting' | 'idle' | 'searching' | 'chatting' | 'ended' | 'banned'
 
 export type EndInfo = { reason: string; by: 'you' | 'peer' }
 
 /** Games the muffin can play while someone waits for a match. */
-export const SOLO_GAMES: GameKind[] = ['ttt', 'c4', 'rps', 'wyr', 'doanso']
+export const SOLO_GAMES: GameKind[] = ['caro', 'ttt', 'c4', 'wyr']
 
 /** Built in so the chips work before the server answers; the server's presets.json replaces them. */
 export const DEFAULT_PRESETS: Presets = {

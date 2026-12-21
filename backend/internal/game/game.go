@@ -19,6 +19,7 @@ const (
 	DoanSo      = "doanso"
 	Nhanh       = "nhanh"
 	Tau         = "tau"
+	Caro        = "caro" // 15×15, five in a row
 )
 
 var (
@@ -38,7 +39,7 @@ type Game interface {
 // Valid reports whether kind is a supported game.
 func Valid(kind string) bool {
 	switch kind {
-	case TicTacToe, ConnectFour, RockPaper, WouldRather, NoiTu, DoanSo, Nhanh, Tau:
+	case TicTacToe, ConnectFour, RockPaper, WouldRather, NoiTu, DoanSo, Nhanh, Tau, Caro:
 		return true
 	}
 	return false
@@ -63,6 +64,8 @@ func New(kind string, rng *rand.Rand) Game {
 		return newNhanh(rng)
 	case Tau:
 		return newTau(rng)
+	case Caro:
+		return newCaro(rng.Intn(2))
 	}
 	return nil
 }
