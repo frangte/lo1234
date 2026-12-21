@@ -16,6 +16,10 @@ export const GAMES: { kind: GameKind; name: string; desc: string; icon: React.Re
   { kind: 'tau', name: 'Bắn tàu', desc: 'Bắn chìm hết tàu của người lạ trước', icon: <Anchor size={22} /> },
 ]
 
+/** Who the other player is: the stranger, or the muffin while waiting for one. */
+const P = () => (alo.state.game?.solo ? 'Muffin' : 'Người lạ')
+const p = () => (alo.state.game?.solo ? 'muffin' : 'người lạ')
+
 export const gameName = (k: GameKind) => GAMES.find((g) => g.kind === k)?.name ?? k
 
 /** Short status line for the bar above the chat. */
@@ -24,29 +28,29 @@ export function gameStatus(kind: GameKind, s: any): string {
     if (s.winner === 2) return 'Hoà rồi'
     if (s.winner === s.you) return 'Bồ thắng rồi 🏆'
     if (s.winner >= 0) return 'Bồ thua mất tiêu'
-    return s.turn === s.you ? 'Tới lượt bồ' : 'Người lạ đang nghĩ…'
+    return s.turn === s.you ? 'Tới lượt bồ' : `${P()} đang nghĩ…`
   }
   if (kind === 'noitu' || kind === 'doanso') {
-    if (s.winner >= 0) return s.winner === s.you ? 'Bồ thắng ván này 🏆' : 'Người lạ thắng ván này'
-    return s.turn === s.you ? 'Tới lượt bồ' : 'Người lạ đang nghĩ…'
+    if (s.winner >= 0) return s.winner === s.you ? 'Bồ thắng ván này 🏆' : `${P()} thắng ván này`
+    return s.turn === s.you ? 'Tới lượt bồ' : `${P()} đang nghĩ…`
   }
   if (kind === 'nhanh') {
-    if (s.winner >= 0) return s.winner === s.you ? 'Bồ nhanh hơn 🏆' : 'Người lạ nhanh hơn'
+    if (s.winner >= 0) return s.winner === s.you ? 'Bồ nhanh hơn 🏆' : `${P()} nhanh hơn`
     return `${s.score[s.you]} : ${s.score[1 - s.you]} · ván ${s.round}`
   }
   if (kind === 'tau') {
     if (s.winner >= 0) return s.winner === s.you ? 'Bồ bắn chìm hết rồi 🏆' : 'Tàu bồ chìm hết rồi'
-    if (!s.playing) return s.ready ? 'Chờ người lạ xếp tàu…' : 'Xếp tàu rồi bấm Sẵn sàng'
-    return s.turn === s.you ? 'Tới lượt bồ bắn' : 'Người lạ đang ngắm…'
+    if (!s.playing) return s.ready ? `Chờ ${p()} xếp tàu…` : 'Xếp tàu rồi bấm Sẵn sàng'
+    return s.turn === s.you ? 'Tới lượt bồ bắn' : `${P()} đang ngắm…`
   }
-  if (kind === 'rps') return `${s.score[s.you]} : ${s.score[1 - s.you]} · ${s.myChoice ? 'chờ người lạ' : 'tới bồ ra tay'}`
-  return s.myChoice ? 'Chờ người lạ chọn…' : `Câu ${s.num} · tới bồ chọn`
+  if (kind === 'rps') return `${s.score[s.you]} : ${s.score[1 - s.you]} · ${s.myChoice ? `chờ ${p()}` : 'tới bồ ra tay'}`
+  return s.myChoice ? `Chờ ${p()} chọn…` : `Câu ${s.num} · tới bồ chọn`
 }
 
-export function GamePicker({ disabled, onPick }: { disabled: boolean; onPick: () => void }) {
+export function GamePicker({ disabled, onPick, only }: { disabled: boolean; onPick: () => void; only?: GameKind[] }) {
   return (
     <div className="list">
-      {GAMES.map((g) => (
+      {GAMES.filter((g) => !only || only.includes(g.kind)).map((g) => (
         <button
           key={g.kind}
           disabled={disabled}
@@ -179,10 +183,10 @@ function RockPaper({ s }: { s: any }) {
       <div className="score">
         <div>{s.score[s.you]}<small>Bồ</small></div>
         <div className="mut" style={{ fontSize: 20 }}>:</div>
-        <div>{s.score[1 - s.you]}<small>Người lạ</small></div>
+        <div>{s.score[1 - s.you]}<small>{P()}</small></div>
       </div>
       <div className={`turn ${s.myChoice ? '' : 'mine'}`}>
-        {s.myChoice ? 'Chờ người lạ ra tay…' : `Ván ${s.round}: ra cái gì nè?`}
+        {s.myChoice ? `Chờ ${p()} ra tay…` : `Ván ${s.round}: ra cái gì nè?`}
       </div>
       <div className="rps">
         {Object.entries(RPS).map(([k, v]) => (
@@ -192,12 +196,12 @@ function RockPaper({ s }: { s: any }) {
           </button>
         ))}
       </div>
-      {!s.myChoice && s.peerChose && <p className="mut" style={{ textAlign: 'center', fontSize: 13 }}>Người lạ chọn rồi đó</p>}
+      {!s.myChoice && s.peerChose && <p className="mut" style={{ textAlign: 'center', fontSize: 13 }}>{P()} chọn rồi đó</p>}
       {last && (
         <div className="reveal">
           <p className="mut">Ván trước</p>
           <p>
-            Bồ {RPS[last.choices[s.you]].e} · Người lạ {RPS[last.choices[1 - s.you]].e} ·{' '}
+            Bồ {RPS[last.choices[s.you]].e} · {P()} {RPS[last.choices[1 - s.you]].e} ·{' '}
             <b>{last.winner === 2 ? 'Hoà' : last.winner === s.you ? 'Bồ thắng' : 'Bồ thua'}</b>
           </p>
         </div>
@@ -217,13 +221,13 @@ function WouldRather({ s }: { s: any }) {
         <button className={s.myChoice === 'b' ? 'sel' : ''} disabled={!!s.myChoice} onClick={() => alo.move({ choice: 'b' })}>{s.q.b}</button>
       </div>
       <p className="mut" style={{ fontSize: 13, textAlign: 'center' }}>
-        {s.myChoice ? 'Chờ người lạ chọn…' : s.peerChose ? 'Người lạ chọn rồi, tới bồ' : 'Chọn xong mới thấy của nhau'}
+        {s.myChoice ? `Chờ ${p()} chọn…` : s.peerChose ? `${P()} chọn rồi, tới bồ` : 'Chọn xong mới thấy của nhau'}
       </p>
       {last && (
         <div className="reveal">
           <p><b>{last.choices[0] === last.choices[1] ? 'Hợp nhau ghê 💞' : 'Khác nhau rồi'}</b></p>
           <p className="mut">Bồ: {last.choices[s.you] === 'a' ? last.q.a : last.q.b}</p>
-          <p className="mut">Người lạ: {last.choices[1 - s.you] === 'a' ? last.q.a : last.q.b}</p>
+          <p className="mut">{P()}: {last.choices[1 - s.you] === 'a' ? last.q.a : last.q.b}</p>
         </div>
       )}
     </>
@@ -235,7 +239,7 @@ function Score({ s }: { s: any }) {
     <div className="score">
       <div>{s.score[s.you]}<small>Bồ</small></div>
       <div className="mut" style={{ fontSize: 20 }}>:</div>
-      <div>{s.score[1 - s.you]}<small>Người lạ</small></div>
+      <div>{s.score[1 - s.you]}<small>{P()}</small></div>
     </div>
   )
 }
@@ -276,7 +280,7 @@ function NoiTu({ s }: { s: any }) {
       </p>
       {s.winner === -1 && (
         <form className="nt-form" onSubmit={(e) => { e.preventDefault(); send() }}>
-          <input value={word} onChange={(e) => setWord(e.target.value)} disabled={!myTurn} maxLength={20} placeholder={myTurn ? '' : 'Chờ người lạ…'} aria-label="Từ của bồ" />
+          <input value={word} onChange={(e) => setWord(e.target.value)} disabled={!myTurn} maxLength={20} placeholder={myTurn ? '' : `Chờ ${p()}…`} aria-label="Từ của bồ" />
           <button className="btn solid" disabled={!myTurn}>Nối</button>
           <button type="button" className="btn" disabled={!myTurn} onClick={() => alo.move({ giveup: true })}>Chịu</button>
         </form>
@@ -303,14 +307,14 @@ function DoanSo({ s }: { s: any }) {
       </div>
       {s.winner === -1 && (
         <form className="nt-form" onSubmit={(e) => { e.preventDefault(); if (ok) alo.move({ n: v }) }}>
-          <input inputMode="numeric" value={n} onChange={(e) => setN(e.target.value.replace(/\D/g, '').slice(0, 3))} disabled={!myTurn} placeholder={myTurn ? `${s.lo} – ${s.hi}` : 'Chờ người lạ…'} aria-label="Số bồ đoán" />
+          <input inputMode="numeric" value={n} onChange={(e) => setN(e.target.value.replace(/\D/g, '').slice(0, 3))} disabled={!myTurn} placeholder={myTurn ? `${s.lo} – ${s.hi}` : `Chờ ${p()}…`} aria-label="Số bồ đoán" />
           <button className="btn solid" disabled={!myTurn || !ok}>Đoán</button>
         </form>
       )}
       <div className="ds-list">
         {[...guesses].reverse().map((g: any, i: number) => (
           <div key={i} className={g.by === s.you ? 'me' : ''}>
-            <span>{g.by === s.you ? 'Bồ' : 'Người lạ'}</span><b>{g.n}</b><span className="mut">{hint(g.hint)}</span>
+            <span>{g.by === s.you ? 'Bồ' : `${P()}`}</span><b>{g.n}</b><span className="mut">{hint(g.hint)}</span>
           </div>
         ))}
       </div>
@@ -349,13 +353,13 @@ function Nhanh({ s }: { s: any }) {
         <button className={`nh-pad ${phase}`} onPointerDown={tap}>
           {phase === 'wait' && 'Chờ màu xanh…'}
           {phase === 'go' && 'BẤM!'}
-          {phase === 'sent' && (s.peerTapped ? '…' : 'Chờ người lạ…')}
+          {phase === 'sent' && (s.peerTapped ? '…' : `Chờ ${p()}…`)}
         </button>
       )}
       {last && (
         <div className="reveal">
           <p className="mut">Ván trước</p>
-          <p>Bồ {ms(last.ms[s.you])} · Người lạ {ms(last.ms[1 - s.you])} · <b>{last.winner === 2 ? 'Hoà' : last.winner === s.you ? 'Bồ thắng' : 'Bồ thua'}</b></p>
+          <p>Bồ {ms(last.ms[s.you])} · {P()} {ms(last.ms[1 - s.you])} · <b>{last.winner === 2 ? 'Hoà' : last.winner === s.you ? 'Bồ thắng' : 'Bồ thua'}</b></p>
         </div>
       )}
       <Rematch kind="nhanh" s={s} />
@@ -386,14 +390,14 @@ function BanTau({ s }: { s: any }) {
   const last = s.last
   const lastMsg = last && (last.by === s.you
     ? (last.result === 'miss' ? 'Bồ bắn trượt' : last.result === 'sunk' ? 'Bồ bắn chìm một tàu 💥' : 'Trúng rồi, bắn tiếp đi')
-    : (last.result === 'miss' ? 'Người lạ bắn trượt' : last.result === 'sunk' ? 'Người lạ bắn chìm tàu của bồ' : 'Người lạ bắn trúng tàu bồ'))
+    : (last.result === 'miss' ? `${P()} bắn trượt` : last.result === 'sunk' ? `${P()} bắn chìm tàu của bồ` : `${P()} bắn trúng tàu bồ`))
   if (!s.playing) {
     return (
       <>
         <div className={`turn ${s.ready ? '' : 'mine'}`}>{gameStatus('tau', s)}</div>
         <Sea cells={s.mine} size={s.size} />
         <p className="mut" style={{ textAlign: 'center', fontSize: 13 }}>
-          4 tàu: dài 4, 3, 2, 2 ô. {s.peerReady ? 'Người lạ sẵn sàng rồi.' : 'Người lạ đang xếp tàu.'}
+          4 tàu: dài 4, 3, 2, 2 ô. {s.peerReady ? `${P()} sẵn sàng rồi.` : `${P()} đang xếp tàu.`}
         </p>
         {!s.ready && (
           <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
@@ -408,7 +412,7 @@ function BanTau({ s }: { s: any }) {
     <>
       <div className={`turn ${myTurn || s.winner === s.you ? 'mine' : ''}`}>{gameStatus('tau', s)}</div>
       {lastMsg && s.winner === -1 && <p className="mut" style={{ textAlign: 'center', fontSize: 13, margin: '-4px 0 10px' }}>{lastMsg}</p>}
-      <p className="sea-label">Biển người lạ · còn {s.left}/{s.ships} tàu</p>
+      <p className="sea-label">Biển {p()} · còn {s.left}/{s.ships} tàu</p>
       <Sea cells={s.theirs} size={s.size} onFire={myTurn ? (i) => alo.move({ cell: i }) : undefined} last={last && last.by === s.you ? last.cell : undefined} />
       <p className="sea-label">Biển của bồ</p>
       <Sea cells={s.mine} size={s.size} small last={last && last.by !== s.you ? last.cell : undefined} />

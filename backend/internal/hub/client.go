@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+	"github.com/nakhoa/alo1234/backend/internal/game"
 	"github.com/nakhoa/alo1234/backend/internal/geo"
 	"github.com/nakhoa/alo1234/backend/internal/region"
 )
@@ -43,6 +44,10 @@ type Client struct {
 	gender    string    // "nam" | "nu" | ""
 	avatar    string    // mascot mood picked on the device
 	pairs     map[string]bool
+	lastRoom  *Room  // the chat that ended most recently
+	calling   string // pair id of the friend c invited to chat again
+	callAt    time.Time
+	solo      game.Game // a game against the muffin while waiting
 
 	sendMu sync.Mutex
 	closed bool

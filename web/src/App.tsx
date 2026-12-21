@@ -1,4 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { CallBanner } from './components/Again'
 import Layout from './components/Layout'
 import Chat from './pages/Chat'
 import Landing from './pages/Landing'
@@ -7,6 +8,7 @@ import { Privacy, Terms } from './pages/Legal'
 export default function App() {
   return (
     <BrowserRouter>
+      <CallBanner />
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route element={<Layout />}>

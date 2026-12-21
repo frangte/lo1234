@@ -17,6 +17,9 @@ import {
   saveProfile,
   loadNameLists,
   saveNameLists,
+  type Presets,
+  loadPresets,
+  savePresets,
 } from './storage'
 import { DEFAULT_NAMES, type NameLists, isAvatar, pickAvatar, pickName } from './names'
 
@@ -25,6 +28,15 @@ export type GameKind = 'ttt' | 'c4' | 'rps' | 'wyr' | 'noitu' | 'doanso' | 'nhan
 export type Status = 'connecting' | 'idle' | 'searching' | 'chatting' | 'ended' | 'banned'
 
 export type EndInfo = { reason: string; by: 'you' | 'peer' }
+
+/** Games the muffin can play while someone waits for a match. */
+export const SOLO_GAMES: GameKind[] = ['ttt', 'c4', 'rps', 'wyr', 'doanso']
+
+/** Built in so the chips work before the server answers; the server's presets.json replaces them. */
+export const DEFAULT_PRESETS: Presets = {
+  goi_chuyen: ['Món ăn khuya ruột của bồ là gì?', 'Giờ này bồ đang làm gì đó?', 'Bồ là cú đêm hay chim sáng?', 'Trà sữa hay cà phê muối?'],
+  tra_loi_nhanh: ['Hi bồ 👋', 'Haha', 'Thật hả?', 'Kể nghe coi', 'Chơi game hông?'],
+}
 
 export type State = {
   connected: boolean
@@ -42,8 +54,14 @@ export type State = {
   prefs: Prefs
   end: EndInfo | null
   keep: 'none' | 'sent' | 'asked' | 'done'
+  /** Set when the current chat is with a friend who agreed to chat again. */
+  peerPair: string
+  /** An open "rủ tám lại" invite: one I sent, or one a friend sent me. */
+  call: { pair: string; from: 'me' | 'peer' } | null
   gameInvite: { game: GameKind; from: 'me' | 'peer' } | null
-  game: { kind: GameKind; state: any } | null // eslint-disable-line @typescript-eslint/no-explicit-any
+  /** solo = a game against the muffin while searching. */
+  game: { kind: GameKind; state: any; solo?: boolean } | null // eslint-disable-line @typescript-eslint/no-explicit-any
+  presets: Presets
   friends: Record<string, Friend>
   friendOnline: Record<string, boolean>
   friendTyping: Record<string, boolean>
@@ -68,8 +86,11 @@ const initial = (): State => ({
   prefs: loadPrefs(),
   end: null,
   keep: 'none',
+  peerPair: '',
+  call: null,
   gameInvite: null,
   game: null,
+  presets: loadPresets() ?? DEFAULT_PRESETS,
   friends: loadFriends(),
   friendOnline: {},
   friendTyping: {},
@@ -161,6 +182,7 @@ export class AloClient {
     if (this.ws) return
     this.ensureProfile()
     void this.loadNames()
+    void this.loadPresets()
     const ws = new WebSocket(`${wsURL()}?cid=${deviceId()}`)
     this.ws = ws
     ws.onopen = () => {
@@ -179,7 +201,7 @@ export class AloClient {
     ws.onclose = () => {
       this.ws = null
       const wasChatting = this.state.status === 'chatting'
-      this.set({ connected: false, friendOnline: {}, peerTyping: false, game: null, gameInvite: null })
+      this.set({ connected: false, friendOnline: {}, peerTyping: false, game: null, gameInvite: null, call: null })
       if (wasChatting) this.finishChat({ reason: 'disconnect', by: 'you' })
       if (this.state.status === 'searching') this.wantSearch = true
       const delay = Math.min(1000 * 2 ** this.retry++, 15000)
@@ -193,7 +215,7 @@ export class AloClient {
     this.wantSearch = true
     if (this.state.status === 'chatting') saveLastChat(this.state.lines)
     this.set({
-      status: 'searching', lines: [], end: null, peerTyping: false, keep: 'none',
+      status: 'searching', lines: [], end: null, peerTyping: false, keep: 'none', peerPair: '',
       game: null, gameInvite: null, peerCountry: '', peerRegion: '', peerName: '', peerGender: '', peerAvatar: '',
     })
     this.sendFind()
@@ -225,6 +247,21 @@ export class AloClient {
       saveNameLists(l)
     } catch {
       /* offline or old server: keep what we have */
+    }
+  }
+
+  /** Fetch the canned messages; keep the cached/built-in ones if that fails. */
+  private async loadPresets() {
+    try {
+      const r = await fetch(`${apiBase()}/api/presets`)
+      if (!r.ok) return
+      const p = (await r.json()) as Presets
+      const ok = (l: unknown) => Array.isArray(l) && l.every((x) => typeof x === 'string')
+      if (!ok(p?.goi_chuyen) || !ok(p?.tra_loi_nhanh)) return
+      savePresets(p)
+      this.set({ presets: p })
+    } catch {
+      /* offline or old server */
     }
   }
 
@@ -280,13 +317,37 @@ export class AloClient {
     this.send({ t: 'report', reason })
   }
 
+  /** "Muốn tám tiếp": works during the chat and for 2 minutes after it ends. */
   keep() {
-    if (this.state.keep === 'none' || this.state.keep === 'asked') this.send({ t: 'keep' })
+    const s = this.state
+    if ((s.status === 'chatting' || s.status === 'ended') && !s.peerPair && (s.keep === 'none' || s.keep === 'asked')) this.send({ t: 'keep' })
+  }
+
+  // ---------- chat again with a friend ----------
+
+  callFriend(pair: string) {
+    if (this.state.status === 'chatting') return
+    this.send({ t: 'call', pair })
+  }
+  acceptCall() {
+    const c = this.state.call
+    if (c?.from === 'peer') this.send({ t: 'call_accept', pair: c.pair })
+  }
+  declineCall() {
+    const c = this.state.call
+    if (!c) return
+    this.send(c.from === 'peer' ? { t: 'call_decline', pair: c.pair } : { t: 'call_cancel' })
+    this.set({ call: null })
   }
 
   // ---------- games ----------
 
+  /** In a chat this invites the stranger; while searching it starts a game against the muffin. */
   inviteGame(game: GameKind) {
+    if (this.state.status === 'searching') {
+      if (SOLO_GAMES.includes(game)) this.send({ t: 'solo_start', game })
+      return
+    }
     this.send({ t: 'game_invite', game })
   }
   acceptGame() {
@@ -296,10 +357,15 @@ export class AloClient {
     this.send({ t: 'game_decline' })
   }
   move(data: Record<string, unknown>) {
-    this.send({ t: 'game_move', data })
+    this.send({ t: this.state.game?.solo ? 'solo_move' : 'game_move', data })
     onSound('tap')
   }
   quitGame() {
+    if (this.state.game?.solo) {
+      this.send({ t: 'solo_quit' })
+      this.set({ game: null })
+      return
+    }
     this.send({ t: 'game_quit' })
   }
 
@@ -351,6 +417,12 @@ export class AloClient {
     })
   }
 
+  /** What I call a friend on this device. */
+  friendName(pair: string) {
+    const f = this.state.friends[pair]
+    return f ? `${f.emoji} ${f.name}` : 'Bồ quen'
+  }
+
   // ---------- incoming ----------
 
   private push(line: ChatLine) {
@@ -380,8 +452,10 @@ export class AloClient {
         break
       case 'matched':
         this.wantSearch = false
+        if (this.state.status === 'chatting') saveLastChat(this.state.lines)
         this.set({
-          status: 'chatting', peerCountry: m.country || '', peerRegion: m.region || '', lines: [],
+          status: 'chatting', peerCountry: m.country || '', peerRegion: m.region || '', lines: [], end: null, peerTyping: false,
+          peerPair: typeof m.pair === 'string' ? m.pair : '', keep: m.pair ? 'done' : 'none', call: null, game: null, gameInvite: null,
           peerName: typeof m.name === 'string' ? m.name : '', peerGender: m.gender === 'nam' || m.gender === 'nu' ? m.gender : '',
           peerAvatar: isAvatar(m.avatar) ? m.avatar : '',
         })
@@ -409,18 +483,53 @@ export class AloClient {
         break
       case 'keep_sent':
         this.set({ keep: 'sent' })
+        this.toast('Đã rủ tám tiếp. Người lạ cũng bấm là thành bồ quen 🤝')
         break
       case 'keep_req':
-        this.set({ keep: 'asked' })
+        if (this.state.status === 'chatting' || this.state.status === 'ended') this.set({ keep: 'asked' })
+        break
+      case 'keep_fail':
+        this.set({ keep: 'none' })
+        this.toast('Người lạ off mất rồi 🥲')
         break
       case 'kept': {
-        const friend = newFriend(m.pair, m.expires, this.state.lines.filter((l) => l.from !== 'sys'))
+        // late: this chat isn't on screen any more (we moved on), so don't touch the current one.
+        const here = !m.late && (this.state.status === 'chatting' || this.state.status === 'ended')
+        const friend = newFriend(m.pair, m.expires, here ? this.state.lines.filter((l) => l.from !== 'sys') : [])
         const friends = { ...this.state.friends, [m.pair]: friend }
         saveFriends(friends)
-        this.set({ keep: 'done', friends, friendOnline: { ...this.state.friendOnline, [m.pair]: true } })
-        this.sys(`Hai bạn đã thành bạn bè 🤝 Lưu trong máy 30 ngày, tên: ${friend.emoji} ${friend.name}`)
+        this.set({ friends, friendOnline: { ...this.state.friendOnline, [m.pair]: true } })
+        if (here) {
+          this.set({ keep: 'done' })
+          this.sys(`Hai bồ đã thành bồ quen 🤝 Lần sau rủ tám lại được. Lưu trong máy 30 ngày, tên: ${friend.emoji} ${friend.name}`)
+        } else {
+          this.toast(`Người lạ hồi nãy đồng ý tám tiếp rồi 🤝 Tên: ${friend.emoji} ${friend.name}`)
+        }
         break
       }
+      case 'call':
+        if (!this.state.friends[m.pair] || this.state.status === 'chatting') break
+        this.set({ call: { pair: m.pair, from: 'peer' } })
+        onSound('invite')
+        break
+      case 'call_sent':
+        this.set({ call: { pair: m.pair, from: 'me' } })
+        break
+      case 'call_declined':
+        if (this.state.call?.pair === m.pair) this.toast(`${this.friendName(m.pair)} chưa rảnh, để lúc khác nha`)
+        this.set({ call: null })
+        break
+      case 'call_cancel':
+        if (this.state.call?.pair === m.pair && this.state.call?.from === 'peer') this.set({ call: null })
+        break
+      case 'call_fail':
+        this.set({ call: null })
+        this.toast(m.reason === 'busy' ? `${this.friendName(m.pair)} đang tám với người khác rồi` : m.reason === 'gone' ? 'Lời rủ hết hạn mất rồi' : `${this.friendName(m.pair)} đang off 😴`)
+        break
+      case 'solo_end':
+        if (this.state.game?.solo) this.set({ game: null })
+        if (m.reason === 'matched') this.toast('Có người tới rồi nè! 🎉')
+        break
       case 'game_invited':
         this.set({ gameInvite: { game: m.game, from: 'me' }, game: null })
         break
@@ -434,9 +543,11 @@ export class AloClient {
         break
       case 'game_state': {
         const g = this.state.game
-        const prev = g && g.kind === m.game ? g.state : null
+        const solo = !!m.solo
+        if (solo && this.state.status !== 'searching') break // a late frame after we got matched
+        const prev = g && g.kind === m.game && !!g.solo === solo ? g.state : null
         const snd = gameSound(m.game, prev, m.state)
-        this.set({ gameInvite: null, game: { kind: m.game, state: m.state } })
+        this.set({ gameInvite: null, game: { kind: m.game, state: m.state, solo } })
         if (snd) onSound(snd)
         break
       }

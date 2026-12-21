@@ -1,4 +1,4 @@
-import { ChevronLeft, Flag, Gamepad2, X } from 'lucide-react'
+import { ChevronLeft, Flag, Gamepad2, X, Zap } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { StartButton, TopBar } from '../components/Layout'
@@ -14,6 +14,9 @@ import { alo, type State } from '../lib/alo'
 import { type ChatLine, loadLastChat } from '../lib/storage'
 import { flag, useAlo } from '../lib/useAlo'
 import { OnlineCount } from './Home'
+import { FriendList, KeepAfterEnd, KeepButton } from '../components/Again'
+import { PresetChips } from '../components/Presets'
+import { SOLO_GAMES } from '../lib/alo'
 
 const SEARCH_LINES = ['Đang tìm người lạ cho bồ…', 'Đợi xíu, sắp có người rồi…', 'Đang lùng khắp nơi…', 'Kiên nhẫn chút xíu nha…']
 
@@ -33,6 +36,8 @@ export default function Chat() {
   const nav = useNavigate()
   const [sheet, setSheet] = useState<'none' | 'games' | 'report'>('none')
   const [review, setReview] = useState<ChatLine[] | null>(null)
+  const [quick, setQuick] = useState(false)
+  const soloGame = s.status === 'searching' && s.game?.solo ? s.game : null
 
   const inChat = s.status === 'chatting'
   const showThread = inChat || s.status === 'ended'
@@ -62,7 +67,8 @@ export default function Chat() {
         title={
           showThread ? (
             <>
-              <span className="peer-name">{s.peerName || 'Người lạ'}</span>{' '}
+              <span className="peer-name">{s.peerName || (s.peerPair ? alo.friendName(s.peerPair) : 'Người lạ')}</span>{' '}
+              {s.peerPair && <span className="tag">bồ quen</span>}{' '}
               {!s.peerRegion && s.peerCountry && flag(s.peerCountry)}{' '}
               {inChat && <span className="dot" aria-label="đang on" />}
             </>
@@ -72,7 +78,7 @@ export default function Chat() {
             'Tám'
           )
         }
-        end={inChat ? <ChatActions onGames={() => setSheet('games')} onReport={() => setSheet('report')} /> : <><OnlineCount /><SettingsButton /></>}
+        end={inChat ? <ChatActions s={s} onGames={() => setSheet('games')} onReport={() => setSheet('report')} /> : <><OnlineCount /><SettingsButton /></>}
       />
       <main className="panel">
         {inChat && <StatusBar s={s} onOpen={() => setSheet('games')} />}
@@ -112,7 +118,7 @@ export default function Chat() {
             typing={s.peerTyping && inChat}
             top={
               <div className="sys">
-                Đã ghép với <b>{s.peerName || 'một người lạ'}</b>
+                {s.peerPair ? <>Tám lại với bồ quen <b>{alo.friendName(s.peerPair)}</b>{s.peerName && <> ({s.peerName})</>}</> : <>Đã ghép với <b>{s.peerName || 'một người lạ'}</b></>}
                 {(s.peerGender || s.peerRegion) && <> · {[genderName(s.peerGender), regionName(s.peerRegion)].filter(Boolean).join(' · ')}</>}
                 {!s.peerRegion && s.peerCountry && <> {flag(s.peerCountry)}</>}
                 <br />
@@ -124,12 +130,28 @@ export default function Chat() {
                 <div className="sys" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
                   <Mascot mood={s.end?.by === 'peer' ? 'buon' : s.end?.reason === 'report' ? 'gian' : 'nhay'} size={72} />
                   <b>{endText(s.end)}</b>
+                  <KeepAfterEnd s={s} />
                 </div>
               ) : undefined
             }
           />
         )}
-        {inChat && <Composer placeholder="Nhắn cho người lạ…" onSend={(t) => alo.say(t)} onTyping={(on) => alo.typing(on)} autoFocus />}
+        {inChat && <PresetChips s={s} quick={quick} />}
+        {inChat && (
+          <Composer
+            placeholder={s.peerPair ? 'Nhắn cho bồ quen…' : 'Nhắn cho người lạ…'}
+            onSend={(t) => alo.say(t)}
+            onTyping={(on) => alo.typing(on)}
+            autoFocus
+            leading={
+              s.lines.some((l) => l.from === 'me') && s.presets.tra_loi_nhanh.length > 0 ? (
+                <button type="button" className={`lead ${quick ? 'on' : ''}`} aria-label="Trả lời nhanh" aria-pressed={quick} title="Trả lời nhanh" onClick={() => setQuick((q) => !q)}>
+                  <Zap size={18} />
+                </button>
+              ) : undefined
+            }
+          />
+        )}
         {s.status === 'ended' && (
           <div className="composer" style={{ gridTemplateColumns: '1fr 1fr', alignItems: 'center' }}>
             <button className="btn lg" onClick={() => nav('/')}>Về nhà</button>
@@ -144,11 +166,16 @@ export default function Chat() {
         </Sheet>
       )}
       {sheet === 'report' && inChat && <ReportDialog onClose={() => setSheet('none')} />}
+      {soloGame && (
+        <Sheet onClose={() => alo.quitGame()} title={`Muffin · ${gameName(soloGame.kind)}`} end={<span className="mut" style={{ fontSize: 13 }}>vẫn đang tìm người…</span>}>
+          <GameBoard kind={soloGame.kind} state={soloGame.state} />
+        </Sheet>
+      )}
     </div>
   )
 }
 
-function ChatActions({ onGames, onReport }: { onGames: () => void; onReport: () => void }) {
+function ChatActions({ s, onGames, onReport }: { s: State; onGames: () => void; onReport: () => void }) {
   const [confirmNext, setConfirmNext] = useState(false)
   useEffect(() => {
     if (!confirmNext) return
@@ -157,6 +184,7 @@ function ChatActions({ onGames, onReport }: { onGames: () => void; onReport: () 
   }, [confirmNext])
   return (
     <>
+      <KeepButton s={s} />
       <button className="icon-btn" aria-label="Chơi game" title="Chơi game" onClick={onGames}>
         <Gamepad2 size={22} />
       </button>
@@ -173,6 +201,13 @@ function ChatActions({ onGames, onReport }: { onGames: () => void; onReport: () 
 /** One line under the header for whatever needs an answer: game invite, friend request, running game. */
 function StatusBar({ s, onOpen }: { s: State; onOpen: () => void }) {
   const inv = s.gameInvite
+  if (s.keep === 'asked' && !inv)
+    return (
+      <div className="gamebar">
+        <div className="t"><span>Người lạ muốn tám tiếp với bồ 🤝</span></div>
+        <button className="btn solid" onClick={() => alo.keep()}>Đồng ý</button>
+      </div>
+    )
   if (inv?.from === 'peer')
     return (
       <div className="gamebar">
@@ -233,6 +268,10 @@ function Searching() {
       <p>{same && region ? 'Hông có ai thì sau 10 giây sẽ tìm khắp nơi.' : 'Có người là ghép liền, bồ hổng cần làm gì hết.'}</p>
       <p className="mut" style={{ fontSize: 14 }}>Bồ đang là <b style={{ color: 'var(--fg)' }}>{profileLine(s.profile.name, s.profile.gender, s.prefs.hide ? '' : s.prefs.region)}</b></p>
       <button className="btn" style={{ marginTop: 8 }} onClick={() => alo.cancel()}>e đít rồ phai</button>
+      <div className="solo-pick">
+        <p><b>Chờ chán thì chơi với muffin nè</b><br /><span className="mut">Có người tới là chuyển qua tám liền</span></p>
+        <GamePicker disabled={false} onPick={() => {}} only={SOLO_GAMES} />
+      </div>
     </div>
   )
 }
@@ -249,6 +288,7 @@ function Idle({ onReview }: { onReview: (l: ChatLine[]) => void }) {
       {last && (
         <button className="btn" onClick={() => onReview(last)}>Xem lại cuộc tám trước</button>
       )}
+      <FriendList />
     </div>
   )
 }

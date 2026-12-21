@@ -26,6 +26,7 @@ const K = {
   prefs: 'alo.region',
   profile: 'alo.profile',
   names: 'alo.names',
+  presets: 'alo.presets',
 }
 
 const DAY = 24 * 60 * 60 * 1000
@@ -136,3 +137,8 @@ export const saveProfile = (p: Profile) => write(K.profile, p)
 /** Last name lists fetched from the server. */
 export const loadNameLists = <T>(): T | null => read<T | null>(K.names, null)
 export const saveNameLists = (l: unknown) => write(K.names, l)
+
+/** Canned messages from the server (backend/internal/presets/presets.json). */
+export type Presets = { goi_chuyen: string[]; tra_loi_nhanh: string[] }
+export const loadPresets = (): Presets | null => read<Presets | null>(K.presets, null)
+export const savePresets = (p: Presets) => write(K.presets, p)

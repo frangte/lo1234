@@ -14,7 +14,13 @@ Mỗi frame là JSON, có field `t` là loại tin.
 | `msg` | `text` | gửi tin |
 | `typing` | `on: bool` | đang gõ / ngừng gõ |
 | `report` | `reason` | báo cáo, chặn và kết thúc cuộc tám |
-| `keep` | | muốn làm bạn |
+| `keep` | | muốn tám tiếp (thành bồ quen). Dùng được trong lúc tám và 2 phút sau khi cuộc tám kết thúc |
+| `call` | `pair` | rủ bồ quen tám lại (cả hai phải đang không tám với ai) |
+| `call_accept` / `call_decline` | `pair` | nhận / từ chối lời rủ (lời rủ hết hạn sau 45 giây) |
+| `call_cancel` | | huỷ lời rủ mình đã gửi |
+| `solo_start` | `game: ttt\|c4\|rps\|wyr\|doanso` | chơi với muffin (bot) trong lúc chờ ghép. Mình là người chơi 0 |
+| `solo_move` | `data` | nước đi, giống `game_move` |
+| `solo_quit` | | thôi chơi với muffin |
 | `game_invite` | `game: ttt\|c4\|rps\|wyr` | mời chơi (mời lại = phục thù) |
 | `game_accept` / `game_decline` | | nhận / từ chối lời mời (người mời gửi decline = huỷ lời mời) |
 | `game_move` | `data` | ttt `{cell:0-8}`, c4 `{col:0-6}`, rps `{choice:rock\|paper\|scissors}`, wyr `{choice:a\|b}` |
@@ -31,17 +37,22 @@ Mỗi frame là JSON, có field `t` là loại tin.
 | `welcome` | `online, guess` | `guess` là mã tỉnh đoán từ IP qua header Cloudflare `CF-Region` (có thể rỗng) |
 | `online` | `n` | cập nhật số người online mỗi 15 giây |
 | `searching` | | đang ở trong hàng đợi |
-| `matched` | `country, region, name, gender` | đã ghép được. `region` là mã tỉnh của người lạ, rỗng nếu họ ẩn hoặc chưa chọn. `name`, `gender`: hồ sơ người lạ tự chọn |
+| `matched` | `country, region, name, gender, pair?` | đã ghép được. Có `pair` khi đây là bồ quen tám lại. `region` là mã tỉnh của người lạ, rỗng nếu họ ẩn hoặc chưa chọn. `name`, `gender`: hồ sơ người lạ tự chọn |
 | `msg` | `text, ts` | |
 | `typing` | `on` | |
 | `ended` | `reason: skip\|leave\|disconnect\|report, by: you\|peer` | người bị báo cáo chỉ nhận `leave` |
 | `banned` | | bị khoá tạm |
 | `slow_down` | | gửi nhanh quá |
 | `keep_sent` / `keep_req` | | mình đã rủ / người kia rủ |
-| `kept` | `pair, expires` | thành bạn bè |
+| `keep_fail` | | người kia đã off |
+| `kept` | `pair, expires, late` | thành bồ quen. `late` = mình đang tám với người khác rồi |
+| `call` | `pair` | bồ quen rủ mình tám lại |
+| `call_sent` / `call_declined` / `call_cancel` | `pair` | đã gửi lời rủ / bị từ chối / người rủ đã huỷ |
+| `call_fail` | `pair, reason: offline\|busy\|gone` | |
+| `solo_end` | `reason: matched\|cancel\|quit` | ván với muffin kết thúc (`matched` = có người thật rồi) |
 | `game_invited` / `game_invite` | `game` | mình đã mời / được mời |
 | `game_declined` | | |
-| `game_state` | `game, state` | trạng thái game, đã lọc theo góc nhìn người chơi (`state.you` = 0/1) |
+| `game_state` | `game, state, solo?` | trạng thái game (`solo: true` = ván với muffin), đã lọc theo góc nhìn người chơi (`state.you` = 0/1) |
 | `game_error` | `error` | |
 | `game_end` | `by` | |
 | `presence_all` | `online: {pair: bool}` | trả lời `hello` |
@@ -54,6 +65,7 @@ Mỗi frame là JSON, có field `t` là loại tin.
 
 ## HTTP
 
+- `GET /api/presets` → `{"goi_chuyen": [...], "tra_loi_nhanh": [...]}`: tin nhắn mẫu bấm là gửi. `goi_chuyen` hiện 3 câu ngẫu nhiên khi mới ghép, `tra_loi_nhanh` hiện khi bấm nút ⚡ cạnh ô nhắn. Sửa ở `backend/internal/presets/presets.json` (hoặc đặt `PRESETS_FILE` trỏ tới file khác), mỗi câu tối đa 200 ký tự.
 - `GET /api/names` → `{"nam": [...], "nu": [...]}`: danh sách tên ngẫu nhiên. Sửa ở `backend/internal/names/names.json` (hoặc đặt `NAMES_FILE` trỏ tới file khác).
 
 ## Game mới

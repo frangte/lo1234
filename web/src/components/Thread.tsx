@@ -72,7 +72,9 @@ export function Composer({
   onSend,
   onTyping,
   autoFocus,
+  leading,
 }: {
+  leading?: React.ReactNode
   placeholder: string
   disabled?: boolean
   onSend: (text: string) => void
@@ -112,7 +114,8 @@ export function Composer({
 
   return (
     <form className="composer" onSubmit={(e) => (e.preventDefault(), send())}>
-      <div className="pill">
+      <div className={`pill ${leading ? 'has-lead' : ''}`}>
+        {leading}
         <textarea
           ref={area}
           rows={1}

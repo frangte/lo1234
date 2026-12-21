@@ -39,6 +39,13 @@ type In struct {
 	Avatar string          `json:"avatar,omitempty"`
 }
 
+// KeepAfter is how long after a chat ends the two people can still both press
+// "muốn tám tiếp" and become friends.
+var KeepAfter = 2 * time.Minute
+
+// CallWait is how long a "rủ tám lại" invite to a friend stays open.
+var CallWait = 45 * time.Second
+
 // RegionWait is how long someone who prefers their own province waits before
 // being matched with anyone.
 var RegionWait = 10 * time.Second
@@ -64,6 +71,9 @@ type Room struct {
 
 	keep map[*Client]bool
 	kept bool
+
+	pair  string    // set when two friends were put back together ("rủ tám lại")
+	ended time.Time // when the chat ended; "keep" still works for a short while after
 }
 
 func (r *Room) peer(c *Client) *Client {
@@ -150,6 +160,8 @@ func (h *Hub) unregister(c *Client) {
 	delete(h.clients, c)
 	h.dequeue(c)
 	h.endRoom(c, "disconnect")
+	h.dropCall(c)
+	c.solo = nil
 	if h.byCID[c.cid] == c {
 		delete(h.byCID, c.cid)
 		h.notifyPresence(c, false)
@@ -169,6 +181,7 @@ func (h *Hub) handle(c *Client, in *In) {
 		h.find(c, in)
 	case "cancel":
 		h.dequeue(c)
+		h.endSolo(c, "cancel")
 	case "leave":
 		h.endRoom(c, "leave")
 	case "msg":
@@ -197,6 +210,20 @@ func (h *Hub) handle(c *Client, in *In) {
 		h.dmTyping(c, in)
 	case "unpair":
 		h.unpair(c, in.Pair)
+	case "call":
+		h.call(c, in.Pair)
+	case "call_accept":
+		h.callAccept(c, in.Pair)
+	case "call_decline":
+		h.callDecline(c, in.Pair)
+	case "call_cancel":
+		h.callCancel(c)
+	case "solo_start":
+		h.soloStart(c, in.Game)
+	case "solo_move":
+		h.soloMove(c, in.Data)
+	case "solo_quit":
+		h.soloQuit(c)
 	case "ping":
 		c.sendJSON(map[string]any{"t": "pong"})
 	}
@@ -225,7 +252,7 @@ func (h *Hub) find(c *Client, in *In) {
 		}
 		h.queue = append(h.queue[:i], h.queue[i+1:]...)
 		w.searching = false
-		h.match(w, c)
+		h.match(w, c, "")
 		return
 	}
 	c.searching = true
@@ -257,7 +284,7 @@ func (h *Hub) matchQueue() {
 			h.queue = append(h.queue[:j], h.queue[j+1:]...)
 			h.queue = append(h.queue[:i], h.queue[i+1:]...)
 			a.searching, b.searching = false, false
-			h.match(a, b)
+			h.match(a, b, "")
 			i--
 			break
 		}
@@ -277,17 +304,27 @@ func (h *Hub) dequeue(c *Client) {
 	}
 }
 
-func (h *Hub) match(a, b *Client) {
-	r := &Room{id: store.NewID(), a: a, b: b, start: time.Now(), keep: map[*Client]bool{}}
-	a.room, b.room = r, r
-	a.sendJSON(matched(b))
-	b.sendJSON(matched(a))
+// match puts a and b in a new chat. pair is set when they are friends who
+// agreed to chat again; they don't need to "keep" each other then.
+func (h *Hub) match(a, b *Client, pair string) {
+	r := &Room{id: store.NewID(), a: a, b: b, start: time.Now(), keep: map[*Client]bool{}, pair: pair, kept: pair != ""}
+	for _, x := range []*Client{a, b} {
+		h.endSolo(x, "matched")
+		h.dropCall(x)
+		x.room = r
+	}
+	a.sendJSON(matched(b, pair))
+	b.sendJSON(matched(a, pair))
 }
 
 // matched is what someone learns about their new stranger: the profile the
 // stranger chose on their own device. None of it is stored.
-func matched(peer *Client) map[string]any {
-	return map[string]any{"t": "matched", "country": peer.country, "region": shownRegion(peer), "name": peer.name, "gender": peer.gender, "avatar": peer.avatar}
+func matched(peer *Client, pair string) map[string]any {
+	m := map[string]any{"t": "matched", "country": peer.country, "region": shownRegion(peer), "name": peer.name, "gender": peer.gender, "avatar": peer.avatar}
+	if pair != "" {
+		m["pair"] = pair
+	}
+	return m
 }
 
 const maxNameRunes = 40
@@ -340,6 +377,8 @@ func (h *Hub) endRoom(c *Client, reason string) {
 	}
 	p := r.peer(c)
 	r.a.room, r.b.room = nil, nil
+	r.ended = time.Now()
+	r.a.lastRoom, r.b.lastRoom = r, r
 	peerReason := reason
 	if reason == "report" {
 		peerReason = "leave" // never tell someone they were reported
@@ -412,24 +451,97 @@ func (h *Hub) report(c *Client, reason string) {
 
 // ---------- keep in touch ----------
 
+// keepRoom is the chat "keep" applies to: the current one, or the one that
+// just ended (for KeepAfter), so people can still say yes on the end screen.
+func (h *Hub) keepRoom(c *Client) *Room {
+	if c.room != nil {
+		return c.room
+	}
+	if r := c.lastRoom; r != nil && time.Since(r.ended) < KeepAfter {
+		return r
+	}
+	return nil
+}
+
 func (h *Hub) keep(c *Client) {
-	r := c.room
+	r := h.keepRoom(c)
 	if r == nil || r.kept {
 		return
 	}
-	r.keep[c] = true
 	p := r.peer(c)
+	if !h.clients[p] {
+		c.sendJSON(map[string]any{"t": "keep_fail"})
+		return
+	}
+	r.keep[c] = true
 	if !r.keep[p] {
-		p.sendJSON(map[string]any{"t": "keep_req"})
+		if p.room == nil || p.room == r {
+			p.sendJSON(map[string]any{"t": "keep_req"})
+		}
 		c.sendJSON(map[string]any{"t": "keep_sent"})
 		return
 	}
 	r.kept = true
 	pair := h.store.CreatePair(c.cid, p.cid)
 	c.pairs[pair.ID], p.pairs[pair.ID] = true, true
-	msg := map[string]any{"t": "kept", "pair": pair.ID, "expires": pair.Expires.UnixMilli()}
-	c.sendJSON(msg)
-	p.sendJSON(msg)
+	for _, x := range []*Client{c, p} {
+		// late: x is already chatting with someone else, so this chat isn't on screen.
+		late := x.room != nil && x.room != r
+		x.sendJSON(map[string]any{"t": "kept", "pair": pair.ID, "expires": pair.Expires.UnixMilli(), "late": late})
+	}
+}
+
+// ---------- chat again with a friend ("rủ tám lại") ----------
+
+func (h *Hub) call(c *Client, pairID string) {
+	if c.room != nil {
+		return
+	}
+	o := h.friend(c, pairID)
+	if o == nil {
+		c.sendJSON(map[string]any{"t": "call_fail", "pair": pairID, "reason": "offline"})
+		return
+	}
+	if o.room != nil {
+		c.sendJSON(map[string]any{"t": "call_fail", "pair": pairID, "reason": "busy"})
+		return
+	}
+	h.dropCall(c)
+	c.calling, c.callAt = pairID, time.Now()
+	o.sendJSON(map[string]any{"t": "call", "pair": pairID})
+	c.sendJSON(map[string]any{"t": "call_sent", "pair": pairID})
+}
+
+func (h *Hub) callAccept(c *Client, pairID string) {
+	o := h.friend(c, pairID)
+	if o == nil || o.calling != pairID || time.Since(o.callAt) > CallWait || o.room != nil || c.room != nil {
+		c.sendJSON(map[string]any{"t": "call_fail", "pair": pairID, "reason": "gone"})
+		return
+	}
+	o.calling = ""
+	h.dequeue(o)
+	h.dequeue(c)
+	h.match(o, c, pairID)
+}
+
+func (h *Hub) callDecline(c *Client, pairID string) {
+	if o := h.friend(c, pairID); o != nil && o.calling == pairID {
+		o.calling = ""
+		o.sendJSON(map[string]any{"t": "call_declined", "pair": pairID})
+	}
+}
+
+func (h *Hub) callCancel(c *Client) { h.dropCall(c) }
+
+// dropCall withdraws c's open invite, if any.
+func (h *Hub) dropCall(c *Client) {
+	if c.calling == "" {
+		return
+	}
+	if o := h.friend(c, c.calling); o != nil {
+		o.sendJSON(map[string]any{"t": "call_cancel", "pair": c.calling})
+	}
+	c.calling = ""
 }
 
 func (h *Hub) hello(c *Client, pairs []string) {
@@ -511,6 +623,73 @@ func (h *Hub) unpair(c *Client, id string) {
 		delete(o.pairs, id)
 		o.sendJSON(map[string]any{"t": "unpaired", "pair": id})
 	}
+}
+
+// ---------- playing with the muffin while waiting ----------
+
+func (h *Hub) soloStart(c *Client, kind string) {
+	if c.room != nil || !game.BotCan(kind) {
+		return
+	}
+	c.solo = game.New(kind, h.rng)
+	h.pushSolo(c)
+	h.botLater(c)
+}
+
+func (h *Hub) soloMove(c *Client, data json.RawMessage) {
+	if c.solo == nil {
+		return
+	}
+	if err := c.solo.Move(0, data); err != nil {
+		c.sendJSON(map[string]any{"t": "game_error", "error": err.Error()})
+		return
+	}
+	h.pushSolo(c)
+	h.botLater(c)
+}
+
+func (h *Hub) soloQuit(c *Client) {
+	if c.solo != nil {
+		c.solo = nil
+		c.sendJSON(map[string]any{"t": "solo_end", "reason": "quit"})
+	}
+}
+
+func (h *Hub) endSolo(c *Client, reason string) {
+	if c.solo != nil {
+		c.solo = nil
+		c.sendJSON(map[string]any{"t": "solo_end", "reason": reason})
+	}
+}
+
+func (h *Hub) pushSolo(c *Client) {
+	c.sendJSON(map[string]any{"t": "game_state", "game": c.solo.Kind(), "state": c.solo.State(0), "solo": true})
+}
+
+// BotDelay is how long the muffin "thinks" before a move.
+var BotDelay = func(rng *rand.Rand) time.Duration {
+	return 600*time.Millisecond + time.Duration(rng.Intn(700))*time.Millisecond
+}
+
+// botLater lets the muffin (player 1) move after a short pause, if it has to.
+func (h *Hub) botLater(c *Client) {
+	g := c.solo
+	if _, ok := game.BotMove(g, 1, h.rng); !ok {
+		return
+	}
+	time.AfterFunc(BotDelay(h.rng), func() {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		if c.solo != g || !h.clients[c] {
+			return
+		}
+		mv, ok := game.BotMove(g, 1, h.rng)
+		if !ok || g.Move(1, mv) != nil {
+			return
+		}
+		h.pushSolo(c)
+		h.botLater(c)
+	})
 }
 
 // ---------- games ----------

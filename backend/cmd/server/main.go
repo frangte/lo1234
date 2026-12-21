@@ -13,6 +13,7 @@ import (
 	"github.com/nakhoa/alo1234/backend/internal/geo"
 	"github.com/nakhoa/alo1234/backend/internal/hub"
 	"github.com/nakhoa/alo1234/backend/internal/names"
+	"github.com/nakhoa/alo1234/backend/internal/presets"
 	"github.com/nakhoa/alo1234/backend/internal/store"
 )
 
@@ -47,6 +48,10 @@ func main() {
 	if err != nil {
 		log.Fatalf("names: %v", err)
 	}
+	chatPresets, err := presets.Load(os.Getenv("PRESETS_FILE"))
+	if err != nil {
+		log.Fatalf("presets: %v", err)
+	}
 
 	var origins []string
 	if o := os.Getenv("ALLOWED_ORIGINS"); o != "" {
@@ -58,6 +63,7 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/ws", h.Handler(hub.Options{AllowedOrigins: origins, TrustProxy: os.Getenv("TRUST_PROXY") == "1", Geo: geoDB}))
 	mux.HandleFunc("/api/names", nameLists.Handler())
+	mux.HandleFunc("/api/presets", chatPresets.Handler())
 	mux.HandleFunc("/api/health", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]string{"status": "ok", "version": version})
 	})
