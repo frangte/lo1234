@@ -5,6 +5,7 @@ import '../core/alo_client.dart';
 import '../core/models.dart';
 import '../core/regions.dart';
 import '../games/games.dart';
+import '../widgets/again.dart';
 import '../widgets/buttons.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/mascot.dart';
@@ -54,6 +55,9 @@ class ChatScreen extends StatefulWidget {
   final AloClient client;
   const ChatScreen({super.key, required this.client});
 
+  /// How many chat screens are open (the call banner opens one when there's none).
+  static int openCount = 0;
+
   @override
   State<ChatScreen> createState() => _ChatScreenState();
 }
@@ -77,11 +81,13 @@ class _ChatScreenState extends State<ChatScreen> {
     super.initState();
     _hadGame = c.game != null;
     _gameKind = c.game?.kind;
+    ChatScreen.openCount++;
     c.addListener(_onClient);
   }
 
   @override
   void dispose() {
+    ChatScreen.openCount--;
     c.removeListener(_onClient);
     _nextTimer?.cancel();
     super.dispose();
@@ -92,7 +98,8 @@ class _ChatScreenState extends State<ChatScreen> {
     if (!mounted) return;
     final inChat = c.status == Status.chatting;
     final g = c.game;
-    if (!inChat) {
+    final solo = c.status == Status.searching && g != null && g.solo;
+    if (!inChat && !solo) {
       if (_confirmNext) {
         _nextTimer?.cancel();
         setState(() => _confirmNext = false);
@@ -120,7 +127,8 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   void _openGames() {
-    if (!mounted || _gameOpen || c.status != Status.chatting) return;
+    final solo = c.status == Status.searching && c.game?.solo == true;
+    if (!mounted || _gameOpen || (c.status != Status.chatting && !solo)) return;
     _gameOpen = true;
     showAloSheet<void>(
       context: context,
@@ -131,6 +139,8 @@ class _ChatScreenState extends State<ChatScreen> {
     ).whenComplete(() {
       _gameOpen = false;
       _gameRoute = null;
+      // Closing the muffin's board while still waiting means "thôi chơi".
+      if (c.status == Status.searching && c.game?.solo == true) c.quitGame();
     });
   }
 
@@ -197,11 +207,19 @@ class _ChatScreenState extends State<ChatScreen> {
         children: [
           Flexible(
             child: Text(
-              c.peerName.isNotEmpty ? c.peerName : 'Người lạ',
+              c.peerName.isNotEmpty ? c.peerName : (c.peerPair.isNotEmpty ? c.friendName(c.peerPair) : 'Người lạ'),
               overflow: TextOverflow.ellipsis,
               maxLines: 1,
             ),
           ),
+          if (c.peerPair.isNotEmpty) ...[
+            const SizedBox(width: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(color: t.soft, borderRadius: BorderRadius.circular(8)),
+              child: Text('bồ quen', style: TextStyle(color: t.mut, fontSize: 11, fontWeight: FontWeight.w700)),
+            ),
+          ],
           if (c.peerRegion.isEmpty && c.peerCountry.isNotEmpty) Text(' ${flagEmoji(c.peerCountry)}'),
           if (inChat) ...[
             const SizedBox(width: 6),
@@ -218,6 +236,12 @@ class _ChatScreenState extends State<ChatScreen> {
 
     final List<Widget> actions = inChat
         ? [
+            if (c.peerPair.isEmpty)
+              AloIconButton(
+                icon: c.keep == Keep.done || c.keep == Keep.sent ? Icons.handshake : Icons.handshake_outlined,
+                tooltip: c.keep == Keep.done ? 'Đã là bồ quen' : (c.keep == Keep.sent ? 'Đã rủ tám tiếp' : 'Muốn tám tiếp'),
+                onPressed: c.keep == Keep.none || c.keep == Keep.asked ? c.sendKeep : null,
+              ),
             AloIconButton(icon: Icons.sports_esports_outlined, tooltip: 'Chơi game', onPressed: _openGames),
             AloIconButton(icon: Icons.outlined_flag, size: 21, tooltip: 'Báo cáo', onPressed: _openReport),
             const SizedBox(width: 4),
@@ -248,6 +272,7 @@ class _ChatScreenState extends State<ChatScreen> {
               if (await ensureAge(context, c)) c.find();
             },
           ),
+          FriendList(client: c),
         ]);
       case Status.searching:
         content = _Searching(client: c);
@@ -268,11 +293,12 @@ class _ChatScreenState extends State<ChatScreen> {
           top: SysLine(
             child: Text.rich(
               TextSpan(children: [
-                const TextSpan(text: 'Đã ghép với '),
+                TextSpan(text: c.peerPair.isNotEmpty ? 'Tám lại với bồ quen ' : 'Đã ghép với '),
                 TextSpan(
-                  text: c.peerName.isNotEmpty ? c.peerName : 'một người lạ',
+                  text: c.peerPair.isNotEmpty ? c.friendName(c.peerPair) : (c.peerName.isNotEmpty ? c.peerName : 'một người lạ'),
                   style: TextStyle(color: t.fg, fontWeight: FontWeight.w600),
                 ),
+                if (c.peerPair.isNotEmpty && c.peerName.isNotEmpty) TextSpan(text: ' (${c.peerName})'),
                 if (c.peerGender.isNotEmpty || c.peerRegion.isNotEmpty)
                   TextSpan(
                     text: ' · ${[genderName(c.peerGender), c.peerRegion.isEmpty ? '' : regionName(c.peerRegion)].where((x) => x.isNotEmpty).join(' · ')}',
@@ -298,6 +324,7 @@ class _ChatScreenState extends State<ChatScreen> {
                       ),
                       const SizedBox(height: 6),
                       Text(endText(end), style: TextStyle(color: t.fg, fontWeight: FontWeight.w600)),
+                      KeepAfterEnd(client: c),
                     ],
                   ),
                 )
@@ -326,10 +353,11 @@ class _ChatScreenState extends State<ChatScreen> {
           children: [
             if (inChat) _StatusBar(key: const ValueKey('status'), client: c, onOpen: _openGames),
             Expanded(key: const ValueKey('content'), child: content),
+            if (inChat) PresetChips(key: const ValueKey('presets'), client: c),
             if (inChat)
               Composer(
                 key: const ValueKey('composer'),
-                placeholder: 'Nhắn cho người lạ…',
+                placeholder: c.peerPair.isNotEmpty ? 'Nhắn cho bồ quen…' : 'Nhắn cho người lạ…',
                 onSend: c.say,
                 onTyping: c.typing,
               ),
@@ -501,6 +529,26 @@ class _SearchingState extends State<_Searching> {
         padding: const EdgeInsets.only(top: 8),
         child: AloButton(label: 'e đít rồ phai', onPressed: c.cancel),
       ),
+      ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 360),
+        child: Container(
+          margin: const EdgeInsets.only(top: 8),
+          padding: const EdgeInsets.only(top: 14),
+          decoration: BoxDecoration(border: Border(top: BorderSide(color: Tokens.of(context).line))),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Chờ chán thì chơi với muffin nè',
+                  style: TextStyle(color: Tokens.of(context).fg, fontSize: 14, fontWeight: FontWeight.w700)),
+              Padding(
+                padding: const EdgeInsets.only(top: 2, bottom: 4),
+                child: Text('Có người tới là chuyển qua tám liền', style: TextStyle(color: Tokens.of(context).mut, fontSize: 14)),
+              ),
+              GamePicker(client: c, disabled: false, onPick: () {}, only: soloGames),
+            ],
+          ),
+        ),
+      ),
     ]);
   }
 }
@@ -530,6 +578,15 @@ class _StatusBar extends StatelessWidget {
     Widget lead(Widget icon, Widget text) => Row(children: [icon, const SizedBox(width: 10), Expanded(child: text)]);
     final style = TextStyle(color: t.fg, fontSize: 15);
 
+    if (client.keep == Keep.asked && inv == null) {
+      return bar(
+        lead: lead(
+          Icon(Icons.handshake_outlined, size: 18, color: t.fg),
+          Text('Người lạ muốn tám tiếp với bồ 🤝', style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+        end: AloButton(label: 'Đồng ý', solid: true, onPressed: client.sendKeep),
+      );
+    }
     if (inv != null && inv.from == 'peer') {
       return bar(
         lead: lead(
@@ -599,7 +656,7 @@ class _GameSheet extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SheetHeader(
-              title: game != null ? gameName(game.kind) : 'Chơi game hông?',
+              title: game == null ? 'Chơi game hông?' : (game.solo ? 'Muffin · ${gameName(game.kind)}' : gameName(game.kind)),
               onClose: onClose,
               end: game != null ? AloButton(label: 'Thôi', onPressed: client.quitGame) : null,
             ),

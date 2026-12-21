@@ -31,6 +31,10 @@ const List<_GameInfo> _games = [
   _GameInfo('tau', 'Bắn tàu', 'Bắn chìm hết tàu của người lạ trước', Icons.anchor),
 ];
 
+/// Who the other player is: the stranger, or the muffin while waiting for one.
+String get _peerCap => soloGameNow ? 'Muffin' : 'Người lạ';
+String get _peer => soloGameNow ? 'muffin' : 'người lạ';
+
 /// Vietnamese display name: ttt→"Cờ ca-rô", c4→"Thả 4", rps→"Oẳn tù tì", wyr→"Bạn chọn cái nào?"
 String gameName(String kind) {
   for (final g in _games) {
@@ -78,12 +82,12 @@ String gameStatus(String kind, Map<String, dynamic> s) {
     if (winner == 2) return 'Hoà rồi';
     if (winner == you) return 'Bồ thắng rồi 🏆';
     if (winner >= 0) return 'Bồ thua mất tiêu';
-    return _int(s['turn']) == you ? 'Tới lượt bồ' : 'Người lạ đang nghĩ…';
+    return _int(s['turn']) == you ? 'Tới lượt bồ' : '$_peerCap đang nghĩ…';
   }
   if (kind == 'noitu' || kind == 'doanso') {
     final winner = _int(s['winner']);
-    if (winner >= 0) return winner == you ? 'Bồ thắng ván này 🏆' : 'Người lạ thắng ván này';
-    return _int(s['turn']) == you ? 'Tới lượt bồ' : 'Người lạ đang nghĩ…';
+    if (winner >= 0) return winner == you ? 'Bồ thắng ván này 🏆' : '$_peerCap thắng ván này';
+    return _int(s['turn']) == you ? 'Tới lượt bồ' : '$_peerCap đang nghĩ…';
   }
   if (kind == 'nhanh') {
     final winner = _int(s['winner']);
@@ -100,9 +104,9 @@ String gameStatus(String kind, Map<String, dynamic> s) {
   if (kind == 'rps') {
     final score = s['score'];
     return '${_intAt(score, you)} : ${_intAt(score, 1 - you)} · '
-        '${myChoice.isNotEmpty ? 'chờ người lạ' : 'tới bồ ra tay'}';
+        '${myChoice.isNotEmpty ? 'chờ $_peer' : 'tới bồ ra tay'}';
   }
-  return myChoice.isNotEmpty ? 'Chờ người lạ chọn…' : 'Câu ${_int(s['num'], 1)} · tới bồ chọn';
+  return myChoice.isNotEmpty ? 'Chờ $_peer chọn…' : 'Câu ${_int(s['num'], 1)} · tới bồ chọn';
 }
 
 // ---------------------------------------------------------------------------
@@ -124,16 +128,20 @@ class GamePicker extends StatelessWidget {
   final AloClient client;
   final bool disabled;
   final VoidCallback onPick;
-  const GamePicker({super.key, required this.client, required this.disabled, required this.onPick});
+
+  /// Only these kinds (e.g. the muffin's games); null = all.
+  final List<String>? only;
+  const GamePicker({super.key, required this.client, required this.disabled, required this.onPick, this.only});
 
   @override
   Widget build(BuildContext context) {
     final rows = <Widget>[];
-    for (var i = 0; i < _games.length; i++) {
-      final g = _games[i];
+    final list = _games.where((g) => only == null || only!.contains(g.kind)).toList();
+    for (var i = 0; i < list.length; i++) {
+      final g = list[i];
       rows.add(_PickerRow(
         info: g,
-        last: i == _games.length - 1,
+        last: i == list.length - 1,
         onTap: disabled
             ? null
             : () {
@@ -634,12 +642,12 @@ class _RockPaper extends StatelessWidget {
             const SizedBox(width: 28),
             Text(':', style: TextStyle(fontSize: 20, color: _mut(context))),
             const SizedBox(width: 28),
-            scoreCol(_intAt(score, 1 - you), 'Người lạ'),
+            scoreCol(_intAt(score, 1 - you), _peerCap),
           ],
         ),
       ),
       _Banner(
-        text: chosen ? 'Chờ người lạ ra tay…' : 'Ván ${_int(s['round'], 1)}: ra cái gì nè?',
+        text: chosen ? 'Chờ $_peer ra tay…' : 'Ván ${_int(s['round'], 1)}: ra cái gì nè?',
         mine: !chosen,
       ),
       Row(
@@ -667,7 +675,7 @@ class _RockPaper extends StatelessWidget {
       ),
     ];
     if (!chosen && peerChose) {
-      children.add(const _Hint('Người lạ chọn rồi đó', padding: EdgeInsets.only(top: 12)));
+      children.add(_Hint('$_peerCap chọn rồi đó', padding: const EdgeInsets.only(top: 12)));
     }
     if (last != null) {
       final ch = last['choices'];
@@ -676,7 +684,7 @@ class _RockPaper extends StatelessWidget {
         Text('Ván trước', style: TextStyle(color: _mut(context))),
         const SizedBox(height: 2),
         Text.rich(TextSpan(children: [
-          TextSpan(text: 'Bồ ${_rpsEmoji(_strAt(ch, you))} · Người lạ ${_rpsEmoji(_strAt(ch, 1 - you))} · '),
+          TextSpan(text: 'Bồ ${_rpsEmoji(_strAt(ch, you))} · $_peerCap ${_rpsEmoji(_strAt(ch, 1 - you))} · '),
           TextSpan(
             text: w == 2 ? 'Hoà' : (w == you ? 'Bồ thắng' : 'Bồ thua'),
             style: const TextStyle(fontWeight: FontWeight.w700),
@@ -758,9 +766,9 @@ class _WouldRather extends StatelessWidget {
       option('b'),
       _Hint(
         chosen
-            ? 'Chờ người lạ chọn…'
+            ? 'Chờ $_peer chọn…'
             : peerChose
-                ? 'Người lạ chọn rồi, tới bồ'
+                ? '$_peerCap chọn rồi, tới bồ'
                 : 'Chọn xong mới thấy của nhau',
         padding: const EdgeInsets.only(top: 12),
       ),
@@ -780,7 +788,7 @@ class _WouldRather extends StatelessWidget {
         const SizedBox(height: 2),
         Text('Bồ: ${pick(mine)}', style: mut),
         const SizedBox(height: 2),
-        Text('Người lạ: ${pick(theirs)}', style: mut),
+        Text('$_peerCap: ${pick(theirs)}', style: mut),
       ]));
     }
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
@@ -854,7 +862,7 @@ class _Score extends StatelessWidget {
           const SizedBox(width: 28),
           Text(':', style: TextStyle(fontSize: 20, color: _mut(context))),
           const SizedBox(width: 28),
-          col(_intAt(s['score'], 1 - you), 'Người lạ'),
+          col(_intAt(s['score'], 1 - you), _peerCap),
         ],
       ),
     );
@@ -1005,7 +1013,7 @@ class _NoiTuState extends State<_NoiTu> {
                   maxLength: 20,
                   textInputAction: TextInputAction.send,
                   onSubmitted: (_) => _send(),
-                  decoration: _inputDeco(context, _myTurn ? '' : 'Chờ người lạ…').copyWith(counterText: ''),
+                  decoration: _inputDeco(context, _myTurn ? '' : 'Chờ $_peer…').copyWith(counterText: ''),
                 ),
               ),
               const SizedBox(width: 8),
@@ -1106,7 +1114,7 @@ class _DoanSoState extends State<_DoanSo> {
                   onSubmitted: (_) {
                     if (ok) widget.client.move({'n': n});
                   },
-                  decoration: _inputDeco(context, myTurn ? '$lo – $hi' : 'Chờ người lạ…').copyWith(counterText: ''),
+                  decoration: _inputDeco(context, myTurn ? '$lo – $hi' : 'Chờ $_peer…').copyWith(counterText: ''),
                 ),
               ),
               const SizedBox(width: 8),
@@ -1124,7 +1132,7 @@ class _DoanSoState extends State<_DoanSo> {
               decoration: BoxDecoration(color: mine ? _soft(context) : null, borderRadius: BorderRadius.circular(10)),
               child: Row(
                 children: [
-                  SizedBox(width: 80, child: Text(mine ? 'Bồ' : 'Người lạ', style: const TextStyle(fontSize: 14))),
+                  SizedBox(width: 80, child: Text(mine ? 'Bồ' : _peerCap, style: const TextStyle(fontSize: 14))),
                   SizedBox(width: 48, child: Text('${_int(m['n'], 0)}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700))),
                   Text(hint(_str(m['hint'])), style: TextStyle(fontSize: 14, color: _mut(context))),
                 ],

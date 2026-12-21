@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'core/alo_client.dart';
 import 'core/models.dart';
+import 'screens/chat_screen.dart';
 import 'screens/welcome_screen.dart';
+import 'widgets/again.dart';
 import 'widgets/palettes.dart';
 import 'widgets/tokens.dart';
 
@@ -15,6 +17,7 @@ class AloApp extends StatefulWidget {
 
 class _AloAppState extends State<AloApp> {
   final _messenger = GlobalKey<ScaffoldMessengerState>();
+  final _nav = GlobalKey<NavigatorState>();
   String? _lastToast;
   final _themes = <String, (ThemeData, ThemeData)>{};
 
@@ -59,6 +62,25 @@ class _AloAppState extends State<AloApp> {
         title: 'lo1234',
         debugShowCheckedModeBanner: false,
         scaffoldMessengerKey: _messenger,
+        navigatorKey: _nav,
+        // A bồ quen's "rủ tám lại" shows on top of whatever screen is open.
+        builder: (context, page) => Stack(
+          children: [
+            if (page != null) page,
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: CallBanner(
+                client: widget.client,
+                onAccept: () {
+                  if (ChatScreen.openCount > 0) return;
+                  _nav.currentState?.push(MaterialPageRoute<void>(builder: (_) => ChatScreen(client: widget.client)));
+                },
+              ),
+            ),
+          ],
+        ),
         theme: _themesFor(widget.client.palette).$1,
         darkTheme: _themesFor(widget.client.palette).$2,
         themeMode: switch (widget.client.theme) {

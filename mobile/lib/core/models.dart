@@ -33,11 +33,82 @@ class GameInvite {
 
 /// A running game. `state` is the raw JSON object from the server (see docs/protocol.md
 /// and backend/internal/game): e.g. ttt {board:[9], turn, winner, line, you}.
+/// `solo` = a game against the muffin (bot) while waiting for a match.
 class GameState {
   final String kind;
   final Map<String, dynamic> state;
-  const GameState(this.kind, this.state);
+  final bool solo;
+  const GameState(this.kind, this.state, {this.solo = false});
 }
+
+/// True while the running game is against the muffin; game texts say "Muffin" instead of "Người lạ".
+bool soloGameNow = false;
+
+/// Games the muffin can play (backend/internal/game/bot.go).
+const soloGames = ['ttt', 'c4', 'rps', 'wyr', 'doanso'];
+
+/// "Muốn tám tiếp": none → sent (I asked) / asked (they asked) → done (bồ quen).
+enum Keep { none, sent, asked, done }
+
+/// A stranger we both chose to keep ("bồ quen"). Same JSON as the web (shared/storage.ts).
+class Friend {
+  final String pair;
+  final String name;
+  final String emoji;
+  final int created;
+  final int expires;
+  final List<ChatLine> lines;
+  final int unread;
+  const Friend({required this.pair, required this.name, required this.emoji, required this.created, required this.expires, this.lines = const [], this.unread = 0});
+
+  Map<String, dynamic> toJson() =>
+      {'pair': pair, 'name': name, 'emoji': emoji, 'created': created, 'expires': expires, 'lines': [for (final l in lines) l.toJson()], 'unread': unread};
+
+  static Friend? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final pair = j['pair'], name = j['name'], emoji = j['emoji'], created = j['created'], expires = j['expires'];
+    if (pair is! String || name is! String || emoji is! String || created is! num || expires is! num) return null;
+    final lines = <ChatLine>[];
+    final raw = j['lines'];
+    if (raw is List) {
+      for (final l in raw) {
+        try {
+          if (l is Map) lines.add(ChatLine.fromJson(Map<String, dynamic>.from(l)));
+        } catch (_) {/* skip a bad line */}
+      }
+    }
+    final unread = j['unread'];
+    return Friend(pair: pair, name: name, emoji: emoji, created: created.toInt(), expires: expires.toInt(), lines: lines, unread: unread is num ? unread.toInt() : 0);
+  }
+}
+
+/// An open "rủ tám lại" invite. from: 'me' | 'peer'.
+class FriendCall {
+  final String pair;
+  final String from;
+  const FriendCall(this.pair, this.from);
+}
+
+/// Canned messages from the server (backend/internal/presets/presets.json).
+class Presets {
+  final List<String> goiChuyen;
+  final List<String> traLoiNhanh;
+  const Presets(this.goiChuyen, this.traLoiNhanh);
+
+  static Presets? fromJson(Object? j) {
+    if (j is! Map) return null;
+    List<String>? list(Object? v) => v is List && v.every((x) => x is String) ? v.cast<String>() : null;
+    final a = list(j['goi_chuyen']), b = list(j['tra_loi_nhanh']);
+    if (a == null || b == null) return null;
+    return Presets(a, b);
+  }
+}
+
+/// Built in so the chips work before the server answers.
+const defaultPresets = Presets(
+  ['Món ăn khuya ruột của bồ là gì?', 'Giờ này bồ đang làm gì đó?', 'Bồ là cú đêm hay chim sáng?', 'Trà sữa hay cà phê muối?'],
+  ['Hi bồ 👋', 'Haha', 'Thật hả?', 'Kể nghe coi', 'Chơi game hông?'],
+);
 
 /// Province preferences. region '' = not chosen. Codes: see core/regions.dart.
 class Prefs {

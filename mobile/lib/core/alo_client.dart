@@ -35,6 +35,16 @@ class AloClient extends ChangeNotifier {
   GameState? game;
   String? toast; // short message to show; cleared automatically after ~2.6s
   bool ageOk = false; // user confirmed 18+
+
+  // ---- kết nối lại ----
+  Map<String, Friend> friends = {}; // bồ quen, by pair id (kept on this device, 30 days)
+  Map<String, bool> friendOnline = {};
+  Keep keep = Keep.none; // "muốn tám tiếp" in the current/just-ended chat
+  String peerPair = ''; // set when this chat is with a bồ quen who agreed to chat again
+  FriendCall? friendCall; // an open "rủ tám lại" invite
+
+  /// Canned messages: conversation starters and quick replies.
+  Presets presets = defaultPresets;
   AppTheme theme = AppTheme.auto;
 
   /// Server address, e.g. ws://192.168.1.10:8080/ws or wss://lo1234.vn/ws
@@ -56,6 +66,11 @@ class AloClient extends ChangeNotifier {
   /// Background palette id (lib/widgets/palettes.dart), same key as the web.
   String palette = 'bot-mi';
   static const _kNames = 'alo.names';
+  static const _kFriends = 'alo.friends';
+  static const _kPresets = 'alo.presets';
+
+  static const _friendNames = ['Mèo Đêm', 'Cú Mất Ngủ', 'Bánh Tráng', 'Trà Đá', 'Gấu Lười', 'Sứa Chill', 'Cá Mập Hiền', 'Khoai Lang', 'Vịt Bầu', 'Mây Lang Thang', 'Ếch Xanh', 'Bò Bía'];
+  static const _friendEmojis = ['🐱', '🦉', '🌯', '🧋', '🐻', '🪼', '🦈', '🍠', '🦆', '☁️', '🐸', '🌮'];
 
   Map<String, List<String>> _names = defaultNames;
 
@@ -141,6 +156,9 @@ class AloClient extends ChangeNotifier {
       }
       final cached = _parseNames(sp.getString(_kNames));
       if (cached != null) _names = cached;
+      friends = _readFriends(sp.getString(_kFriends));
+      final cachedPresets = _parsePresets(sp.getString(_kPresets));
+      if (cachedPresets != null) presets = cachedPresets;
 
       palette = sp.getString(_kPalette) ?? palette;
       sound = sp.getString(_kSound) != '0';
@@ -165,6 +183,70 @@ class AloClient extends ChangeNotifier {
     _notify();
     _connect();
     unawaited(_loadNames());
+    unawaited(_loadPresets());
+  }
+
+  // ---------- bồ quen (stored like the web: alo.friends) ----------
+
+  static Map<String, Friend> _readFriends(String? raw) {
+    final out = <String, Friend>{};
+    if (raw == null || raw.isEmpty) return out;
+    try {
+      final j = jsonDecode(raw);
+      if (j is! Map) return out;
+      final now = DateTime.now().millisecondsSinceEpoch;
+      for (final v in j.values) {
+        final f = Friend.fromJson(v);
+        if (f != null && f.expires > now) out[f.pair] = f;
+      }
+    } catch (_) {/* bad stored list */}
+    return out;
+  }
+
+  void _saveFriends() {
+    _sp?.setString(_kFriends, jsonEncode({for (final e in friends.entries) e.key: e.value.toJson()}));
+  }
+
+  /// What I call a friend on this device, e.g. "🐱 Mèo Đêm".
+  String friendName(String pair) {
+    final f = friends[pair];
+    return f == null ? 'Bồ quen' : '${f.emoji} ${f.name}';
+  }
+
+  /// Friends, online first, newest first.
+  List<Friend> get friendList {
+    final l = friends.values.toList();
+    l.sort((a, b) {
+      final on = (friendOnline[b.pair] == true ? 1 : 0) - (friendOnline[a.pair] == true ? 1 : 0);
+      return on != 0 ? on : b.created - a.created;
+    });
+    return l;
+  }
+
+  // ---------- tin nhắn mẫu ----------
+
+  static Presets? _parsePresets(String? raw) {
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      return Presets.fromJson(jsonDecode(raw));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _loadPresets() async {
+    try {
+      final r = await http.get(Uri.parse('$_apiBase/api/presets')).timeout(const Duration(seconds: 8));
+      if (r.statusCode != 200) return;
+      final body = utf8.decode(r.bodyBytes);
+      final p = _parsePresets(body);
+      if (p == null) return;
+      presets = p;
+      await _sp?.setString(_kPresets, body);
+      _notify();
+    } catch (_) {
+      /* offline or old server */
+    }
   }
 
   // ---------- profile (kept on this device only) ----------
@@ -266,7 +348,7 @@ class AloClient extends ChangeNotifier {
     connected = true;
     if (status == Status.connecting) status = Status.idle;
     _notify();
-    _send({'t': 'hello', 'pairs': <String>[]});
+    _send({'t': 'hello', 'pairs': friends.keys.toList()});
     if (_wantSearch) find();
   }
 
@@ -287,6 +369,9 @@ class AloClient extends ChangeNotifier {
     peerTyping = false;
     game = null;
     gameInvite = null;
+    friendCall = null;
+    friendOnline = {};
+    _setSolo(false);
     _notify();
     if (wasChatting) _finishChat(const EndInfo('disconnect', 'you'));
     if (status == Status.searching) _wantSearch = true;
@@ -338,6 +423,9 @@ class AloClient extends ChangeNotifier {
     peerName = '';
     peerGender = '';
     peerAvatar = '';
+    peerPair = '';
+    keep = Keep.none;
+    _setSolo(false);
     _notify();
     _sendFind();
   }
@@ -383,15 +471,65 @@ class AloClient extends ChangeNotifier {
     _send({'t': 'report', 'reason': reason});
   }
 
+  // ---- kết nối lại ----
+
+  /// "Muốn tám tiếp": during the chat and for 2 minutes after it ends.
+  void sendKeep() {
+    if ((status == Status.chatting || status == Status.ended) && peerPair.isEmpty && (keep == Keep.none || keep == Keep.asked)) {
+      _send({'t': 'keep'});
+    }
+  }
+
+  /// "Rủ tám": invite an online bồ quen to chat again.
+  void callFriend(String pair) {
+    if (status == Status.chatting) return;
+    _send({'t': 'call', 'pair': pair});
+  }
+
+  void acceptCall() {
+    final cl = friendCall;
+    if (cl != null && cl.from == 'peer') _send({'t': 'call_accept', 'pair': cl.pair});
+  }
+
+  /// Say no to a friend's invite, or take back mine.
+  void declineCall() {
+    final cl = friendCall;
+    if (cl == null) return;
+    _send(cl.from == 'peer' ? {'t': 'call_decline', 'pair': cl.pair} : {'t': 'call_cancel'});
+    friendCall = null;
+    _notify();
+  }
+
   // ---- games ----
-  void inviteGame(String kind) => _send({'t': 'game_invite', 'game': kind}); // 'ttt'|'c4'|'rps'|'wyr'
+
+  /// In a chat this invites the stranger; while searching it starts a game against the muffin.
+  void inviteGame(String kind) {
+    if (status == Status.searching) {
+      if (soloGames.contains(kind)) _send({'t': 'solo_start', 'game': kind});
+      return;
+    }
+    _send({'t': 'game_invite', 'game': kind});
+  }
+
   void acceptGame() => _send({'t': 'game_accept'});
   void declineGame() => _send({'t': 'game_decline'});
   void move(Map<String, dynamic> data) {
-    _send({'t': 'game_move', 'data': data});
+    _send({'t': game?.solo == true ? 'solo_move' : 'game_move', 'data': data});
     if (sound) unawaited(Sounds.play('tap'));
   }
-  void quitGame() => _send({'t': 'game_quit'});
+
+  void quitGame() {
+    if (game?.solo == true) {
+      _send({'t': 'solo_quit'});
+      game = null;
+      _setSolo(false);
+      _notify();
+      return;
+    }
+    _send({'t': 'game_quit'});
+  }
+
+  void _setSolo(bool on) => soloGameNow = on;
 
   // ---- settings ----
   void setPrefs({String? region, bool? same, bool? hide}) {
@@ -488,7 +626,15 @@ class AloClient extends ChangeNotifier {
         peerName = _str(m['name']);
         peerGender = const {'nam', 'nu'}.contains(m['gender']) ? m['gender'] as String : '';
         peerAvatar = isAvatar(m['avatar']) ? m['avatar'] as String : '';
+        peerPair = _str(m['pair']);
+        keep = peerPair.isNotEmpty ? Keep.done : Keep.none;
         lines = [];
+        end = null;
+        peerTyping = false;
+        friendCall = null;
+        game = null;
+        gameInvite = null;
+        _setSolo(false);
         _notify();
         if (sound) unawaited(Sounds.play('match'));
       case 'msg':
@@ -535,9 +681,12 @@ class AloClient extends ChangeNotifier {
       case 'game_state':
         final st = m['state'];
         final kind = _str(m['game']);
-        final prev = game?.kind == kind ? game?.state : null;
+        final solo = m['solo'] == true;
+        if (solo && status != Status.searching) break; // a late frame after we got matched
+        final prev = game?.kind == kind && (game?.solo ?? false) == solo ? game?.state : null;
         gameInvite = null;
-        game = GameState(kind, st is Map ? Map<String, dynamic>.from(st) : <String, dynamic>{});
+        _setSolo(solo);
+        game = GameState(kind, st is Map ? Map<String, dynamic>.from(st) : <String, dynamic>{}, solo: solo);
         _notify();
         final snd = gameSound(kind, prev, game!.state);
         if (sound && snd != null) unawaited(Sounds.play(snd));
@@ -556,6 +705,100 @@ class AloClient extends ChangeNotifier {
         } else {
           _notify();
         }
+      case 'solo_end':
+        if (game?.solo == true) {
+          game = null;
+          _setSolo(false);
+        }
+        if (m['reason'] == 'matched') {
+          _showToast('Có người tới rồi nè! 🎉');
+        } else {
+          _notify();
+        }
+      case 'keep_sent':
+        keep = Keep.sent;
+        _showToast('Đã rủ tám tiếp. Người lạ cũng bấm là thành bồ quen 🤝');
+      case 'keep_req':
+        if (status == Status.chatting || status == Status.ended) {
+          keep = Keep.asked;
+          _notify();
+        }
+      case 'keep_fail':
+        keep = Keep.none;
+        _showToast('Người lạ off mất rồi 🥲');
+      case 'kept':
+        final pair = _str(m['pair']);
+        if (pair.isEmpty) break;
+        // late: that chat isn't on screen any more, so don't touch the current one.
+        final here = m['late'] != true && (status == Status.chatting || status == Status.ended);
+        final i = _rng.nextInt(_friendNames.length);
+        final f = Friend(
+          pair: pair,
+          name: _friendNames[i],
+          emoji: _friendEmojis[i],
+          created: DateTime.now().millisecondsSinceEpoch,
+          expires: _int(m['expires']) ?? DateTime.now().add(const Duration(days: 30)).millisecondsSinceEpoch,
+          lines: here ? lines.where((l) => l.from != From.sys).toList() : const [],
+        );
+        friends = {...friends, pair: f};
+        friendOnline = {...friendOnline, pair: true};
+        _saveFriends();
+        if (here) {
+          keep = Keep.done;
+          _push(ChatLine(
+            id: _hex(16),
+            from: From.sys,
+            text: 'Hai bồ đã thành bồ quen 🤝 Lần sau rủ tám lại được. Lưu trong máy 30 ngày, tên: ${f.emoji} ${f.name}',
+            ts: DateTime.now().millisecondsSinceEpoch,
+          ));
+        } else {
+          _showToast('Người lạ hồi nãy đồng ý tám tiếp rồi 🤝 Tên: ${f.emoji} ${f.name}');
+        }
+      case 'presence_all':
+        final on = m['online'];
+        friendOnline = on is Map ? {for (final e in on.entries) e.key.toString(): e.value == true} : {};
+        _notify();
+      case 'presence':
+        friendOnline = {...friendOnline, _str(m['pair']): m['online'] == true};
+        _notify();
+      case 'unpaired':
+        final pair = _str(m['pair']);
+        if (!friends.containsKey(pair)) break;
+        friends = {...friends}..remove(pair);
+        _saveFriends();
+        _notify();
+      case 'call':
+        final pair = _str(m['pair']);
+        if (!friends.containsKey(pair) || status == Status.chatting) break;
+        friendCall = FriendCall(pair, 'peer');
+        _notify();
+        if (sound) unawaited(Sounds.play('invite'));
+      case 'call_sent':
+        friendCall = FriendCall(_str(m['pair']), 'me');
+        _notify();
+      case 'call_declined':
+        final pair = _str(m['pair']);
+        final mine = friendCall?.pair == pair;
+        friendCall = null;
+        if (mine) {
+          _showToast('${friendName(pair)} chưa rảnh, để lúc khác nha');
+        } else {
+          _notify();
+        }
+      case 'call_cancel':
+        if (friendCall?.pair == _str(m['pair']) && friendCall?.from == 'peer') {
+          friendCall = null;
+          _notify();
+        }
+      case 'call_fail':
+        final pair = _str(m['pair']);
+        friendCall = null;
+        final reason = _str(m['reason']);
+        _showToast(reason == 'busy'
+            ? '${friendName(pair)} đang tám với người khác rồi'
+            : reason == 'gone'
+                ? 'Lời rủ hết hạn mất rồi'
+                : '${friendName(pair)} đang off 😴');
       case 'replaced':
         _showToast('lo1234 đang mở ở chỗ khác');
       default:
