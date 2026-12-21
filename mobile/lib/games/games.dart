@@ -29,6 +29,7 @@ const List<_GameInfo> _games = [
   _GameInfo('ttt', 'Ca-rô 3×3', 'Ba ô thẳng hàng là thắng', Icons.grid_3x3),
   _GameInfo('c4', 'Thả 4', 'Thả quân, nối 4 viên', Icons.circle_outlined),
   _GameInfo('rps', 'Oẳn tù tì', 'Búa, bao, kéo. Ra cùng lúc', Icons.back_hand_outlined, hidden: true),
+  _GameInfo('ttl', 'Hai thật một xạo', 'Kể 3 điều về mình, 1 điều bịa. Đoán xem câu nào xạo', Icons.theater_comedy_outlined),
   _GameInfo('wyr', 'Bạn chọn cái nào?', 'Xem hai bồ hợp nhau cỡ nào', Icons.balance),
   _GameInfo('noitu', 'Nối từ', 'Tiếng cuối của từ trước là tiếng đầu từ sau', Icons.link),
   _GameInfo('doanso', 'Đoán số', 'Số bí mật từ 1 tới 100, ai trúng trước thắng', Icons.tag, hidden: true),
@@ -106,6 +107,13 @@ String gameStatus(String kind, Map<String, dynamic> s) {
     return _int(s['turn']) == you ? 'Tới lượt bồ bắn' : '$_peerCap đang ngắm…';
   }
   final myChoice = _str(s['myChoice']);
+  if (kind == 'ttl') {
+    final phase = _str(s['phase']);
+    final winner = _int(s['winner']);
+    if (phase == 'done') return winner == 2 ? 'Hoà rồi' : (winner == you ? 'Bồ đoán trúng 🏆' : '$_peerCap đoán trúng');
+    if (phase == 'write') return s['mine'] != null ? 'Chờ $_peer viết…' : 'Viết 3 câu về bồ, 1 câu xạo';
+    return _int(s['myGuess']) >= 0 ? 'Chờ $_peer đoán…' : 'Đoán câu nào xạo';
+  }
   if (kind == 'rps') {
     final score = s['score'];
     return '${_intAt(score, you)} : ${_intAt(score, 1 - you)} · '
@@ -244,6 +252,8 @@ class GameBoard extends StatelessWidget {
         return _RockPaper(client: client, s: s);
       case 'wyr':
         return _WouldRather(client: client, s: s);
+      case 'ttl':
+        return _HaiThat(client: client, s: s);
       case 'noitu':
         return _NoiTu(client: client, s: s);
       case 'doanso':
@@ -925,6 +935,163 @@ class _WouldRather extends StatelessWidget {
       ]));
     }
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+  }
+}
+
+/// Hai thật một xạo: write 3 lines (mark the lie), then guess the other's lie.
+class _HaiThat extends StatefulWidget {
+  final AloClient client;
+  final Map<String, dynamic> s;
+  const _HaiThat({required this.client, required this.s});
+
+  @override
+  State<_HaiThat> createState() => _HaiThatState();
+}
+
+class _HaiThatState extends State<_HaiThat> {
+  final _ctl = List.generate(3, (_) => TextEditingController());
+  int _lie = -1;
+
+  static const _examples = ['Ví dụ: Mình từng ăn 5 tô phở một bữa', 'Ví dụ: Mình biết chơi guitar', 'Ví dụ: Mình sợ con thằn lằn'];
+
+  @override
+  void didUpdateWidget(_HaiThat old) {
+    super.didUpdateWidget(old);
+    if (old.s['mine'] != null && widget.s['mine'] == null) {
+      // A new round ("Phục thù"): start from blank lines.
+      for (final c in _ctl) {
+        c.clear();
+      }
+      _lie = -1;
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final c in _ctl) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Widget _mine(BuildContext context) {
+    final s = widget.s;
+    final mine = _list(s['mine']);
+    final myLie = _int(s['myLie']);
+    final peerGuess = s.containsKey('peerGuess') ? _int(s['peerGuess']) : -1;
+    return _Reveal(children: [
+      Text('Của bồ:', style: TextStyle(color: _mut(context))),
+      for (var i = 0; i < mine.length; i++)
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Text.rich(TextSpan(children: [
+            TextSpan(text: '${i == myLie ? '🤥' : '✅'} ${_str(mine[i])}'),
+            if (peerGuess == i) TextSpan(text: ' · $_peer chọn câu này', style: TextStyle(color: _mut(context), fontSize: 13)),
+          ])),
+        ),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.s;
+    final client = widget.client;
+    final phase = _str(s['phase']);
+    final status = gameStatus('ttl', s);
+
+    if (phase == 'write' && s['mine'] == null) {
+      final ready = _ctl.every((c) => c.text.trim().isNotEmpty) && _lie >= 0;
+      final red = Tokens.of(context).danger;
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Banner(text: status, mine: true),
+          for (var i = 0; i < 3; i++)
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.fromLTRB(12, 2, 4, 2),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: _lie == i ? red : _line(context)),
+              ),
+              child: Row(children: [
+                Expanded(
+                  child: TextField(
+                    controller: _ctl[i],
+                    maxLength: 120,
+                    onChanged: (_) => setState(() {}),
+                    style: const TextStyle(fontSize: 16),
+                    decoration: InputDecoration(
+                      hintText: _examples[i],
+                      border: InputBorder.none,
+                      counterText: '',
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Material(
+                  color: _lie == i ? red : _soft(context),
+                  borderRadius: BorderRadius.circular(10),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () => setState(() => _lie = i),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      child: Text(_lie == i ? 'Câu xạo' : 'Xạo?',
+                          style: TextStyle(fontSize: 13, color: _lie == i ? Colors.white : _mut(context))),
+                    ),
+                  ),
+                ),
+              ]),
+            ),
+          _Hint(_lie < 0 ? 'Bấm "Xạo?" ở câu bồ bịa' : '$_peerCap sẽ đoán câu nào xạo'),
+          Center(
+            child: FilledButton(
+              onPressed: ready ? () => client.move({'say': _ctl.map((c) => c.text.trim()).toList(), 'lie': _lie}) : null,
+              child: const Text('Xong'),
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (phase == 'write') {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [_Banner(text: status, mine: false), _mine(context)],
+      );
+    }
+
+    final done = phase == 'done';
+    final theirs = _list(s['theirs']);
+    final myGuess = _int(s['myGuess']);
+    final theirLie = done ? _int(s['theirLie']) : -1;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Banner(text: status, mine: !done && myGuess < 0),
+        _Hint('Của $_peer:', padding: const EdgeInsets.only(bottom: 6)),
+        for (var i = 0; i < theirs.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _WyrOption(
+              text: _str(theirs[i]) +
+                  (done && i == theirLie ? ' · câu xạo${myGuess == i ? ', bồ đoán trúng' : ''}' : '') +
+                  (done && i != theirLie && myGuess == i ? ' · bồ đoán câu này' : ''),
+              selected: done ? i == theirLie : myGuess == i,
+              dimmed: !done && myGuess >= 0 && myGuess != i,
+              onTap: done || myGuess >= 0 ? null : () => client.move({'guess': i}),
+            ),
+          ),
+        if (done) _mine(context),
+        _Rematch(client: client, kind: 'ttl', s: s),
+      ],
+    );
   }
 }
 

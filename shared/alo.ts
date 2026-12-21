@@ -23,7 +23,7 @@ import {
 } from './storage'
 import { DEFAULT_NAMES, type NameLists, isAvatar, pickAvatar, pickName } from './names'
 
-export type GameKind = 'ttt' | 'c4' | 'rps' | 'wyr' | 'noitu' | 'doanso' | 'nhanh' | 'tau' | 'caro'
+export type GameKind = 'ttt' | 'c4' | 'rps' | 'wyr' | 'noitu' | 'doanso' | 'nhanh' | 'tau' | 'caro' | 'ttl'
 
 export type Status = 'connecting' | 'idle' | 'searching' | 'chatting' | 'ended' | 'banned'
 

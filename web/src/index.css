@@ -434,3 +434,12 @@ input, textarea, select { font: inherit; color: inherit; font-size: 16px; }
 .stickers .grid button:hover, .stickers .grid button:active { background: var(--soft); }
 .stickers .grid small { font-size: 11px; color: var(--mut); }
 .pill .lead + .lead { margin-left: -6px; }
+
+/* ---------- hai thật một xạo ---------- */
+.ttl { display: flex; flex-direction: column; gap: 8px; }
+.ttl-row { display: flex; gap: 6px; align-items: center; border: 1px solid var(--line); border-radius: 14px; padding: 4px 4px 4px 12px; }
+.ttl-row.lie { border-color: var(--danger); }
+.ttl-row input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; padding: 8px 0; }
+.ttl-row button { flex-shrink: 0; height: 34px; padding: 0 10px; border-radius: 10px; font-size: 13px; color: var(--mut); background: var(--soft); }
+.ttl-row button.on { background: var(--danger); color: #fff; }
+.ttl-tag { font-weight: 400; opacity: .8; }

@@ -25,7 +25,7 @@ Mỗi frame là JSON, có field `t` là loại tin.
 | `solo_quit` | | thôi chơi với muffin |
 | `game_invite` | `game: caro\|ttt\|c4\|rps\|wyr\|…` | mời chơi (mời lại = phục thù) |
 | `game_accept` / `game_decline` | | nhận / từ chối lời mời (người mời gửi decline = huỷ lời mời) |
-| `game_move` | `data` | caro `{r:0-14, c:0-14}` (15×15, 5 con thẳng hàng thắng, không xét chặn 2 đầu), ttt `{cell:0-8}`, c4 `{col:0-6}`, rps `{choice:rock\|paper\|scissors}`, wyr `{choice:a\|b}` |
+| `game_move` | `data` | ttl (hai thật một xạo) `{say:[3 câu], lie:0-2}` rồi `{guess:0-2}`, caro `{r:0-14, c:0-14}` (15×15, 5 con thẳng hàng thắng, không xét chặn 2 đầu), ttt `{cell:0-8}`, c4 `{col:0-6}`, rps `{choice:rock\|paper\|scissors}`, wyr `{choice:a\|b}` |
 | `game_quit` | | thoát game |
 | `dm` | `pair, text, id` | nhắn cho bạn bè (`id` do client tạo, dùng để xác nhận đã gửi) |
 | `dm_typing` | `pair, on` | |

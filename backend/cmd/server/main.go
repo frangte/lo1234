@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/nakhoa/alo1234/backend/internal/filter"
+	"github.com/nakhoa/alo1234/backend/internal/game"
 	"github.com/nakhoa/alo1234/backend/internal/geo"
 	"github.com/nakhoa/alo1234/backend/internal/hub"
 	"github.com/nakhoa/alo1234/backend/internal/names"
@@ -45,6 +46,7 @@ func main() {
 		log.Fatalf("badwords: %v", err)
 	}
 	h.Filter = badWords
+	game.Clean = func(s string) string { out, _ := badWords.Clean(s); return out }
 
 	// Optional IP→city database (DB-IP "IP to City Lite", MMDB format) for guessing the province.
 	geoDB, err := geo.Open(os.Getenv("GEOIP_DB"))

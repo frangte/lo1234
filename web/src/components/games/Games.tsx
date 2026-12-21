@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { Anchor, Circle, Grid3x3, Hand, Hash, Link2, Scale, X, Zap } from 'lucide-react'
+import { Anchor, Circle, Grid3x3, Hand, Hash, Link2, Scale, VenetianMask, X, Zap } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { playSound } from '../../lib/sound'
 import { LottieView } from '../LottieView'
@@ -11,6 +11,7 @@ export const GAMES: { kind: GameKind; name: string; desc: string; icon: React.Re
   { kind: 'ttt', name: 'Ca-rô 3×3', desc: 'Ba ô thẳng hàng là thắng', icon: <Grid3x3 size={22} /> },
   { kind: 'c4', name: 'Thả 4', desc: 'Thả quân, nối 4 viên', icon: <Circle size={22} /> },
   { kind: 'rps', name: 'Oẳn tù tì', desc: 'Búa, bao, kéo. Ra cùng lúc', icon: <Hand size={22} />, hidden: true },
+  { kind: 'ttl', name: 'Hai thật một xạo', desc: 'Kể 3 điều về mình, 1 điều bịa. Đoán xem câu nào xạo', icon: <VenetianMask size={22} /> },
   { kind: 'wyr', name: 'Bạn chọn cái nào?', desc: 'Xem hai bồ hợp nhau cỡ nào', icon: <Scale size={22} /> },
   { kind: 'noitu', name: 'Nối từ', desc: 'Tiếng cuối của từ trước là tiếng đầu từ sau', icon: <Link2 size={22} /> },
   { kind: 'doanso', name: 'Đoán số', desc: 'Số bí mật từ 1 tới 100, ai trúng trước thắng', icon: <Hash size={22} />, hidden: true },
@@ -44,6 +45,11 @@ export function gameStatus(kind: GameKind, s: any): string {
     if (s.winner >= 0) return s.winner === s.you ? 'Bồ bắn chìm hết rồi 🏆' : 'Tàu bồ chìm hết rồi'
     if (!s.playing) return s.ready ? `Chờ ${p()} xếp tàu…` : 'Xếp tàu rồi bấm Sẵn sàng'
     return s.turn === s.you ? 'Tới lượt bồ bắn' : `${P()} đang ngắm…`
+  }
+  if (kind === 'ttl') {
+    if (s.phase === 'done') return s.winner === 2 ? 'Hoà rồi' : s.winner === s.you ? 'Bồ đoán trúng 🏆' : `${P()} đoán trúng`
+    if (s.phase === 'write') return s.mine ? `Chờ ${p()} viết…` : 'Viết 3 câu về bồ, 1 câu xạo'
+    return s.myGuess >= 0 ? `Chờ ${p()} đoán…` : 'Đoán câu nào xạo'
   }
   if (kind === 'rps') return `${s.score[s.you]} : ${s.score[1 - s.you]} · ${s.myChoice ? `chờ ${p()}` : 'tới bồ ra tay'}`
   return s.myChoice ? `Chờ ${p()} chọn…` : `Câu ${s.num} · tới bồ chọn`
@@ -105,6 +111,7 @@ export function GameBoard({ kind, state }: { kind: GameKind; state: any }) {
       {kind === 'caro' && <Caro s={state} />}
       {kind === 'rps' && <RockPaper s={state} />}
       {kind === 'wyr' && <WouldRather s={state} />}
+      {kind === 'ttl' && <HaiThat key={state.phase === 'write' && !state.mine ? 'form' : 'play'} s={state} />}
       {kind === 'noitu' && <NoiTu s={state} />}
       {kind === 'doanso' && <DoanSo s={state} />}
       {kind === 'nhanh' && <Nhanh s={state} />}
@@ -277,6 +284,82 @@ function WouldRather({ s }: { s: any }) {
         </div>
       )}
     </>
+  )
+}
+
+/** Hai thật một xạo: write 3 lines (mark the lie), then guess the other's lie. */
+function HaiThat({ s }: { s: any }) {
+  const [lines, setLines] = useState(['', '', ''])
+  const [lie, setLie] = useState(-1)
+  const ready = lines.every((l) => l.trim()) && lie >= 0
+  if (s.phase === 'write' && !s.mine)
+    return (
+      <>
+        <div className="turn mine">{gameStatus('ttl', s)}</div>
+        <div className="ttl">
+          {lines.map((l, i) => (
+            <div key={i} className={`ttl-row ${lie === i ? 'lie' : ''}`}>
+              <input
+                value={l}
+                maxLength={120}
+                placeholder={['Ví dụ: Mình từng ăn 5 tô phở một bữa', 'Ví dụ: Mình biết chơi guitar', 'Ví dụ: Mình sợ con thằn lằn'][i]}
+                onChange={(e) => setLines(lines.map((x, j) => (j === i ? e.target.value : x)))}
+                aria-label={`Câu ${i + 1}`}
+              />
+              <button className={lie === i ? 'on' : ''} aria-pressed={lie === i} onClick={() => setLie(i)}>
+                {lie === i ? 'Câu xạo' : 'Xạo?'}
+              </button>
+            </div>
+          ))}
+        </div>
+        <p className="mut" style={{ fontSize: 13, textAlign: 'center' }}>{lie < 0 ? 'Bấm "Xạo?" ở câu bồ bịa' : `${P()} sẽ đoán câu nào xạo`}</p>
+        <div style={{ display: 'flex', justifyContent: 'center' }}>
+          <button className="btn solid" disabled={!ready} onClick={() => alo.move({ say: lines.map((x) => x.trim()), lie })}>Xong</button>
+        </div>
+      </>
+    )
+  if (s.phase === 'write')
+    return (
+      <>
+        <div className="turn">{gameStatus('ttl', s)}</div>
+        <Mine s={s} />
+      </>
+    )
+  const done = s.phase === 'done'
+  return (
+    <>
+      <div className={`turn ${!done && s.myGuess < 0 ? 'mine' : ''}`}>{gameStatus('ttl', s)}</div>
+      <p className="mut" style={{ fontSize: 13, margin: '0 0 6px' }}>Của {p()}:</p>
+      <div className="wyr">
+        {(s.theirs as string[]).map((t, i) => {
+          const cls = done ? (i === s.theirLie ? 'sel' : '') : s.myGuess === i ? 'sel' : ''
+          return (
+            <button key={i} className={cls} disabled={done || s.myGuess >= 0} onClick={() => alo.move({ guess: i })}>
+              {t}
+              {done && i === s.theirLie && <small className="ttl-tag"> · câu xạo{s.myGuess === i ? ', bồ đoán trúng' : ''}</small>}
+              {done && i !== s.theirLie && s.myGuess === i && <small className="ttl-tag"> · bồ đoán câu này</small>}
+            </button>
+          )
+        })}
+      </div>
+      {done && <Mine s={s} />}
+      <Rematch kind="ttl" s={s} />
+    </>
+  )
+}
+
+function Mine({ s }: { s: any }) {
+  return (
+    <div className="reveal">
+      <p className="mut">Của bồ:</p>
+      {(s.mine as string[]).map((t, i) => (
+        <p key={i}>
+          {i === s.myLie ? '🤥 ' : '✅ '}
+          {t}
+          {s.peerGuess === i && <small className="mut"> · {p()} chọn câu này</small>}
+        </p>
+      ))}
+    </div>
   )
 }
 
