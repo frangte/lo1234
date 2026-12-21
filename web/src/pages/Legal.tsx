@@ -20,7 +20,6 @@ export function Terms() {
     <Page title="Điều khoản">
       <div className="prose">
         <h1>Điều khoản sử dụng</h1>
-        <p className="muted">Bản nháp, cần luật sư xem lại trước khi chạy thật.</p>
         <ol>
           <li>lo1234 chỉ dành cho người từ <b>18 tuổi</b> trở lên.</li>
           <li>Không gửi nội dung phạm pháp, khiêu dâm trẻ em, bạo lực, thù ghét, lừa đảo, spam hay quảng cáo.</li>
@@ -41,7 +40,6 @@ export function Privacy() {
     <Page title="Quyền riêng tư">
       <div className="prose">
         <h1>Quyền riêng tư</h1>
-        <p className="muted">Bản nháp, cần luật sư xem lại trước khi chạy thật.</p>
         <h3>Server lưu gì?</h3>
         <ul>
           <li><b>Không lưu nội dung tin nhắn</b> của các cuộc tám bình thường.</li>
