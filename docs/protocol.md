@@ -18,7 +18,7 @@ Mỗi frame là JSON, có field `t` là loại tin.
 | `call` | `pair` | rủ bồ quen tám lại (cả hai phải đang không tám với ai) |
 | `call_accept` / `call_decline` | `pair` | nhận / từ chối lời rủ (lời rủ hết hạn sau 45 giây) |
 | `call_cancel` | | huỷ lời rủ mình đã gửi |
-| `solo_start` | `game: caro\|ttt\|c4\|wyr` (server vẫn nhận rps, doanso) | chơi với muffin (bot) trong lúc chờ ghép. Mình là người chơi 0 |
+| `solo_start` | `game: caro\|ttt\|c4\|tau` (server vẫn nhận rps, wyr, doanso) | chơi với muffin (bot) trong lúc chờ ghép. Mình là người chơi 0 |
 | `solo_move` | `data` | nước đi, giống `game_move` |
 | `solo_quit` | | thôi chơi với muffin |
 | `game_invite` | `game: caro\|ttt\|c4\|rps\|wyr\|…` | mời chơi (mời lại = phục thù) |

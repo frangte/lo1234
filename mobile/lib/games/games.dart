@@ -33,7 +33,7 @@ const List<_GameInfo> _games = [
   _GameInfo('noitu', 'Nối từ', 'Tiếng cuối của từ trước là tiếng đầu từ sau', Icons.link),
   _GameInfo('doanso', 'Đoán số', 'Số bí mật từ 1 tới 100, ai trúng trước thắng', Icons.tag, hidden: true),
   _GameInfo('nhanh', 'Ai nhanh hơn', 'Màn hình xanh là bấm liền, 3 điểm thắng', Icons.bolt),
-  _GameInfo('tau', 'Bắn tàu', 'Bắn chìm hết tàu của người lạ trước', Icons.anchor),
+  _GameInfo('tau', 'Bắn tàu', 'Bắn chìm hết tàu đối thủ trước', Icons.anchor),
 ];
 
 /// Who the other player is: the stranger, or the muffin while waiting for one.
@@ -102,8 +102,8 @@ String gameStatus(String kind, Map<String, dynamic> s) {
   if (kind == 'tau') {
     final winner = _int(s['winner']);
     if (winner >= 0) return winner == you ? 'Bồ bắn chìm hết rồi 🏆' : 'Tàu bồ chìm hết rồi';
-    if (s['playing'] != true) return s['ready'] == true ? 'Chờ người lạ xếp tàu…' : 'Xếp tàu rồi bấm Sẵn sàng';
-    return _int(s['turn']) == you ? 'Tới lượt bồ bắn' : 'Người lạ đang ngắm…';
+    if (s['playing'] != true) return s['ready'] == true ? 'Chờ $_peer xếp tàu…' : 'Xếp tàu rồi bấm Sẵn sàng';
+    return _int(s['turn']) == you ? 'Tới lượt bồ bắn' : '$_peerCap đang ngắm…';
   }
   final myChoice = _str(s['myChoice']);
   if (kind == 'rps') {
@@ -1487,7 +1487,7 @@ class _BanTau extends StatelessWidget {
           _Banner(text: gameStatus('tau', s), mine: !ready),
           _Sea(cells: _list(s['mine']), size: size, maxWidth: 360),
           _Hint(
-            '4 tàu: dài 4, 3, 2, 2 ô. ${s['peerReady'] == true ? 'Người lạ sẵn sàng rồi.' : 'Người lạ đang xếp tàu.'}',
+            '4 tàu: dài 4, 3, 2, 2 ô. ${s['peerReady'] == true ? '$_peerCap sẵn sàng rồi.' : '$_peerCap đang xếp tàu.'}',
             padding: const EdgeInsets.only(top: 10, bottom: 10),
           ),
           if (!ready)
@@ -1517,7 +1517,7 @@ class _BanTau extends StatelessWidget {
       if (lastBy == you) {
         msg = result == 'miss' ? 'Bồ bắn trượt' : (result == 'sunk' ? 'Bồ bắn chìm một tàu 💥' : 'Trúng rồi, bắn tiếp đi');
       } else {
-        msg = result == 'miss' ? 'Người lạ bắn trượt' : (result == 'sunk' ? 'Người lạ bắn chìm tàu của bồ' : 'Người lạ bắn trúng tàu bồ');
+        msg = result == 'miss' ? '$_peerCap bắn trượt' : (result == 'sunk' ? '$_peerCap bắn chìm tàu của bồ' : '$_peerCap bắn trúng tàu bồ');
       }
     }
     return Column(
@@ -1526,7 +1526,7 @@ class _BanTau extends StatelessWidget {
       children: [
         _Banner(text: gameStatus('tau', s), mine: myTurn || winner == you),
         if (msg != null) _Hint(msg, padding: const EdgeInsets.only(bottom: 6)),
-        label('Biển người lạ · còn ${_int(s['left'], 0)}/${_int(s['ships'], 4)} tàu'),
+        label('Biển $_peer · còn ${_int(s['left'], 0)}/${_int(s['ships'], 4)} tàu'),
         _Sea(
           cells: _list(s['theirs']),
           size: size,

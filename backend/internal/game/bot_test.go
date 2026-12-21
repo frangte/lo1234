@@ -59,3 +59,31 @@ func TestBotBlocksTTT(t *testing.T) {
 		t.Fatalf("blocked only %d/100", blocked)
 	}
 }
+
+// Two muffins play bắn tàu to the end; every shot must be legal and the game must finish.
+func TestBotTauFinishes(t *testing.T) {
+	rng := rand.New(rand.NewSource(3))
+	for n := 0; n < 30; n++ {
+		g := New(Tau, rng).(*tau)
+		for i := 0; ; i++ {
+			if i > 300 {
+				t.Fatal("bắn tàu never ended")
+			}
+			moved := false
+			for p := 0; p < 2; p++ {
+				if mv, ok := BotMove(g, p, rng); ok {
+					if err := g.Move(p, mv); err != nil {
+						t.Fatalf("bad bot move %s: %v", mv, err)
+					}
+					moved = true
+				}
+			}
+			if !moved {
+				break
+			}
+		}
+		if g.Winner != 0 && g.Winner != 1 {
+			t.Fatalf("winner %d", g.Winner)
+		}
+	}
+}

@@ -15,7 +15,7 @@ export const GAMES: { kind: GameKind; name: string; desc: string; icon: React.Re
   { kind: 'noitu', name: 'Nối từ', desc: 'Tiếng cuối của từ trước là tiếng đầu từ sau', icon: <Link2 size={22} /> },
   { kind: 'doanso', name: 'Đoán số', desc: 'Số bí mật từ 1 tới 100, ai trúng trước thắng', icon: <Hash size={22} />, hidden: true },
   { kind: 'nhanh', name: 'Ai nhanh hơn', desc: 'Màn hình xanh là bấm liền, 3 điểm thắng', icon: <Zap size={22} /> },
-  { kind: 'tau', name: 'Bắn tàu', desc: 'Bắn chìm hết tàu của người lạ trước', icon: <Anchor size={22} /> },
+  { kind: 'tau', name: 'Bắn tàu', desc: 'Bắn chìm hết tàu đối thủ trước', icon: <Anchor size={22} /> },
 ]
 
 /** Who the other player is: the stranger, or the muffin while waiting for one. */

@@ -196,3 +196,84 @@ func (g *tau) State(p int) any {
 		"turn": g.Turn, "winner": g.Winner, "last": g.Last, "left": left, "ships": len(tauShips), "you": p,
 	}
 }
+
+// ---------- the muffin's bắn tàu ----------
+
+// botTau shoots for player p. Once it has hit a ship it keeps shooting around
+// the hit (along the line after two hits); otherwise it hunts on a checkerboard,
+// skipping cells next to sunk ships (ships never touch). It only uses what a
+// human could see: where it has fired and what happened.
+func botTau(g *tau, p int, rng *rand.Rand) int {
+	foe := 1 - p
+	shot := &g.shots[foe]
+	at := func(r, c int) int { return r*tauSize + c }
+	in := func(r, c int) bool { return r >= 0 && r < tauSize && c >= 0 && c < tauSize }
+	hitOpen := func(x int) bool { s := g.owner[foe][x]; return shot[x] && s >= 0 && !g.sunk(foe, s) }
+
+	// Cells next to a sunk ship can't hold a ship.
+	var blocked [tauSize * tauSize]bool
+	for x := 0; x < tauSize*tauSize; x++ {
+		if s := g.owner[foe][x]; shot[x] && s >= 0 && g.sunk(foe, s) {
+			r, c := x/tauSize, x%tauSize
+			for dr := -1; dr <= 1; dr++ {
+				for dc := -1; dc <= 1; dc++ {
+					if in(r+dr, c+dc) {
+						blocked[at(r+dr, c+dc)] = true
+					}
+				}
+			}
+		}
+	}
+	free := func(r, c int) bool { return in(r, c) && !shot[at(r, c)] && !blocked[at(r, c)] }
+
+	// Target: unshot neighbours of open hits, preferring to extend a line of hits.
+	var line, near []int
+	for x := 0; x < tauSize*tauSize; x++ {
+		if !hitOpen(x) {
+			continue
+		}
+		r, c := x/tauSize, x%tauSize
+		for _, d := range [][2]int{{0, 1}, {0, -1}, {1, 0}, {-1, 0}} {
+			if !free(r+d[0], c+d[1]) {
+				continue
+			}
+			n := at(r+d[0], c+d[1])
+			if in(r-d[0], c-d[1]) && hitOpen(at(r-d[0], c-d[1])) {
+				line = append(line, n)
+			} else {
+				near = append(near, n)
+			}
+		}
+	}
+	if len(line) > 0 {
+		return line[rng.Intn(len(line))]
+	}
+	if len(near) > 0 {
+		return near[rng.Intn(len(near))]
+	}
+
+	// Hunt: checkerboard most of the time (every ship is ≥2 long), any free cell otherwise.
+	var even, all []int
+	for x := 0; x < tauSize*tauSize; x++ {
+		r, c := x/tauSize, x%tauSize
+		if !free(r, c) {
+			continue
+		}
+		all = append(all, x)
+		if (r+c)%2 == 0 {
+			even = append(even, x)
+		}
+	}
+	if len(even) > 0 && rng.Float64() < 0.7 {
+		return even[rng.Intn(len(even))]
+	}
+	if len(all) > 0 {
+		return all[rng.Intn(len(all))]
+	}
+	for x := 0; x < tauSize*tauSize; x++ { // only blocked cells left (shouldn't happen)
+		if !shot[x] {
+			return x
+		}
+	}
+	return 0
+}
