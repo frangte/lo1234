@@ -19,6 +19,7 @@ import { PresetChips } from '../components/Presets'
 import { StickerPanel } from '../components/Stickers'
 import { RoomPanel } from '../components/PrivateRoom'
 import { SOLO_GAMES } from '../lib/alo'
+import { useKeyboardViewport } from '../lib/useKeyboardViewport'
 
 const SEARCH_LINES = ['Đang tìm người lạ cho bồ…', 'Đợi xíu, sắp có người rồi…', 'Đang lùng khắp nơi…', 'Kiên nhẫn chút xíu nha…']
 
@@ -62,6 +63,8 @@ export default function Chat() {
       <ChevronLeft size={26} />
     </button>
   )
+
+  useKeyboardViewport()
 
   return (
     <div className="col chat-page">

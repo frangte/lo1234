@@ -66,6 +66,25 @@ export function Thread({
     count.current = lines.length
   }, [lines.length, typing, bottom])
 
+  // When the box gets shorter (the phone keyboard opens), stay pinned to the newest message.
+  const atBottom = useRef(true)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const onScroll = () => {
+      atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
+    }
+    const ro = new ResizeObserver(() => {
+      if (atBottom.current) el.scrollTop = el.scrollHeight
+    })
+    el.addEventListener('scroll', onScroll, { passive: true })
+    ro.observe(el)
+    return () => {
+      el.removeEventListener('scroll', onScroll)
+      ro.disconnect()
+    }
+  }, [])
+
   const GAP = 5 * 60_000
   const lastStickers = new Set(lines.filter((l) => l.sticker).slice(-3).map((l) => l.id))
   return (

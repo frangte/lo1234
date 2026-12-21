@@ -156,7 +156,8 @@ input, textarea, select { font: inherit; color: inherit; font-size: 16px; }
 
 /* ---------- chat ---------- */
 .scroll { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
-.chat-page { height: 100dvh; display: flex; flex-direction: column; }
+/* Pinned to the visible area so the iPhone keyboard can't push the top bar away (see useKeyboardViewport). */
+.chat-page { position: fixed; top: var(--vvt, 0px); left: 50%; transform: translateX(-50%); height: var(--vvh, 100dvh); display: flex; flex-direction: column; background: var(--bg); }
 .chat-page .panel { overflow: hidden; }
 .gamebar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 16px 10px 20px; border-bottom: 1px solid var(--line); }
 .gamebar .t { display: flex; gap: 10px; align-items: center; min-width: 0; }
