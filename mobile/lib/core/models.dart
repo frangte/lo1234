@@ -13,17 +13,38 @@ class ChatLine {
 
   /// A muffin sticker (file name in assets/lottie); text is empty then.
   final String sticker;
-  const ChatLine({required this.id, required this.from, required this.text, required this.ts, this.sticker = ''});
 
-  Map<String, dynamic> toJson() => {'id': id, 'from': from.name, 'text': text, 'ts': ts, if (sticker.isNotEmpty) 'sticker': sticker};
+  /// Reactions: mine and the other person's ('' = none).
+  final String reactMe;
+  final String reactThem;
+  const ChatLine(
+      {required this.id, required this.from, required this.text, required this.ts, this.sticker = '', this.reactMe = '', this.reactThem = ''});
+
+  ChatLine withReact({String? me, String? them}) =>
+      ChatLine(id: id, from: from, text: text, ts: ts, sticker: sticker, reactMe: me ?? reactMe, reactThem: them ?? reactThem);
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'from': from.name,
+        'text': text,
+        'ts': ts,
+        if (sticker.isNotEmpty) 'sticker': sticker,
+        if (reactMe.isNotEmpty || reactThem.isNotEmpty)
+          'reacts': {if (reactMe.isNotEmpty) 'me': reactMe, if (reactThem.isNotEmpty) 'them': reactThem},
+      };
   factory ChatLine.fromJson(Map<String, dynamic> j) => ChatLine(
         id: j['id'] as String,
         from: From.values.byName(j['from'] as String),
         text: j['text'] as String,
         ts: j['ts'] as int,
         sticker: isSticker(j['sticker']) ? j['sticker'] as String : '',
+        reactMe: j['reacts'] is Map && reactions.contains((j['reacts'] as Map)['me']) ? (j['reacts'] as Map)['me'] as String : '',
+        reactThem: j['reacts'] is Map && reactions.contains((j['reacts'] as Map)['them']) ? (j['reacts'] as Map)['them'] as String : '',
       );
 }
+
+/// Reactions on a message (same list on the server and the web). Double-tap = the first one.
+const reactions = ['❤️', '😂', '😮', '😢', '👍', '😡'];
 
 /// Muffin stickers: (id, name). Lottie files in assets/lottie; same list on the server and the web.
 const stickers = <(String, String)>[

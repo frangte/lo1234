@@ -115,6 +115,7 @@ export default function Chat() {
         {showThread && (
           <Thread
             lines={s.lines}
+            onReact={inChat ? (id, e) => alo.react(id, e) : undefined}
             peer={{
               name: s.peerName || STRANGER.name,
               avatar: s.peerAvatar ? <img src={`/mascot/${s.peerAvatar}.svg`} alt="" className="av-img" /> : STRANGER.avatar,

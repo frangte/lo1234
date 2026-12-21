@@ -29,6 +29,9 @@ export type Status = 'connecting' | 'idle' | 'searching' | 'chatting' | 'ended' 
 
 export type EndInfo = { reason: string; by: 'you' | 'peer' }
 
+/** Reactions on a message (same list on the server). Double-tap = the first one. */
+export const REACTIONS = ['❤️', '😂', '😮', '😢', '👍', '😡']
+
 /** Muffin stickers: Lottie files in web/public/lottie and mobile/assets/lottie (same list on the server). */
 export const STICKERS: { id: string; name: string }[] = [
   { id: 'vui', name: 'Vui' },
@@ -336,15 +339,31 @@ export class AloClient {
   say(text: string) {
     text = text.trim()
     if (!text || this.state.status !== 'chatting') return
-    this.send({ t: 'msg', text })
-    this.push({ id: randomId(), from: 'me', text, ts: Date.now() })
+    const id = randomId()
+    this.send({ t: 'msg', text, id })
+    this.push({ id, from: 'me', text, ts: Date.now() })
   }
 
   /** Send a muffin sticker. */
   sticker(id: string) {
     if (this.state.status !== 'chatting' || !STICKERS.some((s) => s.id === id)) return
-    this.send({ t: 'sticker', id })
-    this.push({ id: randomId(), from: 'me', text: '', sticker: id, ts: Date.now() })
+    const line = randomId()
+    this.send({ t: 'sticker', id, text: line })
+    this.push({ id: line, from: 'me', text: '', sticker: id, ts: Date.now() })
+  }
+
+  /** React to a message; the same emoji again takes it off. */
+  react(lineId: string, emoji: string) {
+    if (this.state.status !== 'chatting' || !REACTIONS.includes(emoji)) return
+    const line = this.state.lines.find((l) => l.id === lineId)
+    if (!line || line.from === 'sys') return
+    const next = line.reacts?.me === emoji ? '' : emoji
+    this.send({ t: 'react', id: lineId, text: next })
+    this.setReact(lineId, 'me', next)
+  }
+
+  private setReact(lineId: string, who: 'me' | 'them', emoji: string) {
+    this.set({ lines: this.state.lines.map((l) => (l.id === lineId ? { ...l, reacts: { ...l.reacts, [who]: emoji || undefined } } : l)) })
   }
 
   typing(on: boolean) {
@@ -532,14 +551,20 @@ export class AloClient {
         break
       case 'msg':
         this.set({ peerTyping: false })
-        this.push({ id: randomId(), from: 'them', text: m.text, ts: m.ts })
+        this.push({ id: typeof m.id === 'string' ? m.id : randomId(), from: 'them', text: m.text, ts: m.ts })
         onSound('msg')
         break
       case 'sticker':
         if (!STICKERS.some((s) => s.id === m.id)) break
         this.set({ peerTyping: false })
-        this.push({ id: randomId(), from: 'them', text: '', sticker: m.id, ts: m.ts })
+        this.push({ id: typeof m.line === 'string' ? m.line : randomId(), from: 'them', text: '', sticker: m.id, ts: m.ts })
         onSound('msg')
+        break
+      case 'react':
+        if (typeof m.id === 'string' && (m.emoji === '' || REACTIONS.includes(m.emoji))) {
+          this.setReact(m.id, 'them', m.emoji)
+          if (m.emoji) onSound('tap')
+        }
         break
       case 'typing':
         this.set({ peerTyping: !!m.on })

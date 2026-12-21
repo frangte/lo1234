@@ -192,7 +192,9 @@ func (h *Hub) handle(c *Client, in *In) {
 	case "leave":
 		h.endRoom(c, "leave")
 	case "msg":
-		h.msg(c, in.Text)
+		h.msg(c, in.Text, in.ID)
+	case "react":
+		h.react(c, in.ID, in.Text)
 	case "typing":
 		if r := c.room; r != nil {
 			r.peer(c).sendJSON(map[string]any{"t": "typing", "on": in.On})
@@ -202,7 +204,7 @@ func (h *Hub) handle(c *Client, in *In) {
 	case "block":
 		h.block(c)
 	case "sticker":
-		h.sticker(c, in.ID)
+		h.sticker(c, in.ID, in.Text)
 	case "room_create":
 		h.roomCreate(c)
 	case "room_join":
@@ -503,7 +505,38 @@ func cleanText(s string) (string, bool) {
 	return s, true
 }
 
-func (h *Hub) msg(c *Client, text string) {
+// msgID keeps the sender's message id (so reactions can point at it) if it looks sane, else makes one.
+func msgID(id string) string {
+	if n := len(id); n >= 8 && n <= 32 {
+		ok := true
+		for _, r := range id {
+			if !(r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r == '-' || r == '_') {
+				ok = false
+				break
+			}
+		}
+		if ok {
+			return id
+		}
+	}
+	return store.NewID()
+}
+
+// Reactions people can put on a message ("" takes theirs off).
+var Reactions = map[string]bool{"": true, "❤️": true, "😂": true, "😮": true, "😢": true, "👍": true, "😡": true}
+
+func (h *Hub) react(c *Client, id, emoji string) {
+	r := c.room
+	if r == nil || !Reactions[emoji] || msgID(id) != id {
+		return
+	}
+	if !c.allow() {
+		return
+	}
+	r.peer(c).sendJSON(map[string]any{"t": "react", "id": id, "emoji": emoji})
+}
+
+func (h *Hub) msg(c *Client, text, id string) {
 	r := c.room
 	if r == nil {
 		return
@@ -526,7 +559,7 @@ func (h *Hub) msg(c *Client, text string) {
 	if len(r.lines) > transcriptKeep {
 		r.lines = r.lines[len(r.lines)-transcriptKeep:]
 	}
-	r.peer(c).sendJSON(map[string]any{"t": "msg", "text": shown, "ts": time.Now().UnixMilli()})
+	r.peer(c).sendJSON(map[string]any{"t": "msg", "text": shown, "ts": time.Now().UnixMilli(), "id": msgID(id)})
 }
 
 // Stickers are the muffin's Lottie animations (web/public/lottie, mobile/assets/lottie).
@@ -536,7 +569,7 @@ var Stickers = map[string]bool{
 	"dance-floss": true, "dance-lac": true, "dance-moonwalk": true, "dance-quay": true, "dance-siuuu": true,
 }
 
-func (h *Hub) sticker(c *Client, id string) {
+func (h *Hub) sticker(c *Client, id, lineID string) {
 	r := c.room
 	if r == nil || !Stickers[id] {
 		return
@@ -550,7 +583,7 @@ func (h *Hub) sticker(c *Client, id string) {
 	if len(r.lines) > transcriptKeep {
 		r.lines = r.lines[len(r.lines)-transcriptKeep:]
 	}
-	r.peer(c).sendJSON(map[string]any{"t": "sticker", "id": id, "ts": time.Now().UnixMilli()})
+	r.peer(c).sendJSON(map[string]any{"t": "sticker", "id": id, "ts": time.Now().UnixMilli(), "line": msgID(lineID)})
 }
 
 func (h *Hub) report(c *Client, reason string) {

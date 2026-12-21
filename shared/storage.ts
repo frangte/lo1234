@@ -76,6 +76,8 @@ export type ChatLine = {
   status?: 'sending' | 'sent' | 'failed'
   /** A muffin sticker (Lottie file name in /lottie); text is empty then. */
   sticker?: string
+  /** Reactions on this message: mine and the other person's. */
+  reacts?: { me?: string; them?: string }
 }
 
 export type Friend = {

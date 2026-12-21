@@ -129,3 +129,19 @@ func TestPrivateRoom(t *testing.T) {
 		t.Fatalf("reused code: %v", m)
 	}
 }
+
+func TestReactions(t *testing.T) {
+	url, _, _ := setupHub(t)
+	a := dial(t, url, "aaaaaaaaaaaaaaaaaaaa")
+	b := dial(t, url, "bbbbbbbbbbbbbbbbbbbb")
+	pairUp(t, a, b)
+	a.send(map[string]any{"t": "msg", "text": "hi", "id": "abc123def456"})
+	if m := b.expect("msg"); m["id"] != "abc123def456" {
+		t.Fatalf("id not kept: %v", m)
+	}
+	b.send(map[string]any{"t": "react", "id": "abc123def456", "text": "💩"}) // not allowed
+	b.send(map[string]any{"t": "react", "id": "abc123def456", "text": "❤️"})
+	if m := a.expect("react"); m["id"] != "abc123def456" || m["emoji"] != "❤️" {
+		t.Fatalf("react: %v", m)
+	}
+}

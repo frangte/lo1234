@@ -451,3 +451,18 @@ input, textarea, select { font: inherit; color: inherit; font-size: 16px; }
 .room-code { letter-spacing: .12em; color: var(--fg); }
 .room-acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .room-acts .btn { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ---------- thả cảm xúc ---------- */
+.bwrap { position: relative; display: flex; flex-direction: column; max-width: min(75%, 460px); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+.brow.me .bwrap { align-items: flex-end; }
+.brow.them .bwrap { align-items: flex-start; }
+.bwrap .bubble { -webkit-user-select: text; user-select: text; max-width: 100%; }
+.reacts { display: inline-flex; align-items: center; gap: 1px; margin-top: -8px; padding: 1px 6px; border-radius: 12px; background: var(--sheet); border: 1px solid var(--line); font-size: 13px; line-height: 20px; position: relative; z-index: 1; }
+.brow.me .reacts { margin-right: 8px; }
+.brow.them .reacts { margin-left: 8px; }
+.reacts small { font-size: 11px; color: var(--mut); margin-left: 2px; }
+.react-pick { position: absolute; bottom: calc(100% + 6px); z-index: 5; display: flex; gap: 2px; padding: 4px; border-radius: 22px; background: var(--sheet); border: 1px solid var(--line); box-shadow: 0 6px 20px rgba(0,0,0,.14); animation: rise .15s ease-out; }
+.brow.me .react-pick { right: 0; }
+.brow.them .react-pick { left: 0; }
+.react-pick button { width: 36px; height: 36px; border-radius: 18px; font-size: 21px; display: grid; place-items: center; }
+.react-pick button:hover, .react-pick button.on { background: var(--soft); }

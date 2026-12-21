@@ -65,7 +65,10 @@ class Thread extends StatefulWidget {
   final Widget? top;
   final Widget? bottom;
   final String avatar; // stranger's mascot mood
-  const Thread({super.key, required this.lines, this.typing = false, this.top, this.bottom, this.avatar = ''});
+
+  /// Double-tap a message for ❤️, long-press for the others. Null = read-only.
+  final void Function(String id, String emoji)? onReact;
+  const Thread({super.key, required this.lines, this.typing = false, this.top, this.bottom, this.avatar = '', this.onReact});
 
   @override
   State<Thread> createState() => _ThreadState();
@@ -144,16 +147,29 @@ class _ThreadState extends State<Thread> {
               child: Text(_hhmm(l.ts),
                   textAlign: TextAlign.center, style: TextStyle(color: t.mut, fontSize: 12, fontWeight: FontWeight.w500)),
             ),
-          Bubble(
-            me: l.from == From.me,
-            text: l.text,
-            sticker: l.sticker,
-            loopSticker: looping.contains(l.id),
-            joinTop: sameAsPrev,
-            joinBottom: sameAsNext,
-            last: !sameAsNext,
-            avatar: widget.avatar,
+          GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onDoubleTap: widget.onReact == null ? null : () => widget.onReact!(l.id, reactions.first),
+            onLongPress: widget.onReact == null ? null : () => _pickReaction(context, l),
+            child: Bubble(
+              me: l.from == From.me,
+              text: l.text,
+              sticker: l.sticker,
+              loopSticker: looping.contains(l.id),
+              joinTop: sameAsPrev,
+              joinBottom: sameAsNext,
+              last: !sameAsNext,
+              avatar: widget.avatar,
+            ),
           ),
+          if (l.reactMe.isNotEmpty || l.reactThem.isNotEmpty)
+            Align(
+              alignment: l.from == From.me ? Alignment.centerRight : Alignment.centerLeft,
+              child: Padding(
+                padding: EdgeInsets.only(left: l.from == From.me ? 0 : 44, right: l.from == From.me ? 8 : 0, bottom: 4),
+                child: _ReactPill(line: l, onTap: widget.onReact == null || l.reactMe.isEmpty ? null : () => widget.onReact!(l.id, l.reactMe)),
+              ),
+            ),
         ],
       ));
     }
@@ -167,6 +183,76 @@ class _ThreadState extends State<Thread> {
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       children: items,
+    );
+  }
+}
+
+extension on _ThreadState {
+  void _pickReaction(BuildContext context, ChatLine l) {
+    HapticFeedback.selectionClick();
+    final t = Tokens.of(context);
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: t.sheet,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 18),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              for (final r in reactions)
+                Semantics(
+                  button: true,
+                  selected: l.reactMe == r,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(24),
+                    onTap: () {
+                      Navigator.of(ctx).pop();
+                      widget.onReact?.call(l.id, r);
+                    },
+                    child: Container(
+                      width: 48,
+                      height: 48,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: l.reactMe == r ? t.soft : null, shape: BoxShape.circle),
+                      child: Text(r, style: const TextStyle(fontSize: 26)),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The little reactions pill under a message. Tapping it takes my reaction off.
+class _ReactPill extends StatelessWidget {
+  final ChatLine line;
+  final VoidCallback? onTap;
+  const _ReactPill({required this.line, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Tokens.of(context);
+    final both = line.reactMe.isNotEmpty && line.reactMe == line.reactThem;
+    final shown = [
+      if (line.reactThem.isNotEmpty) line.reactThem,
+      if (line.reactMe.isNotEmpty && !both) line.reactMe,
+    ].join();
+    return Semantics(
+      label: 'Cảm xúc: ${[line.reactThem, line.reactMe].where((e) => e.isNotEmpty).join(' ')}',
+      button: onTap != null,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          transform: Matrix4.translationValues(0, -6, 0),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+          decoration: BoxDecoration(color: t.sheet, borderRadius: BorderRadius.circular(12), border: Border.all(color: t.line)),
+          child: Text(both ? '$shown 2' : shown, style: TextStyle(fontSize: 13, color: t.mut)),
+        ),
+      ),
     );
   }
 }

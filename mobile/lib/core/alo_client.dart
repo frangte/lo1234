@@ -495,15 +495,32 @@ class AloClient extends ChangeNotifier {
   void say(String text) {
     final t = text.trim();
     if (t.isEmpty || status != Status.chatting) return;
-    _send({'t': 'msg', 'text': t});
-    _push(ChatLine(id: _hex(16), from: From.me, text: t, ts: DateTime.now().millisecondsSinceEpoch));
+    final id = _hex(16);
+    _send({'t': 'msg', 'text': t, 'id': id});
+    _push(ChatLine(id: id, from: From.me, text: t, ts: DateTime.now().millisecondsSinceEpoch));
   }
 
   /// Send a muffin sticker.
   void sendSticker(String id) {
     if (status != Status.chatting || !isSticker(id)) return;
-    _send({'t': 'sticker', 'id': id});
-    _push(ChatLine(id: _hex(16), from: From.me, text: '', sticker: id, ts: DateTime.now().millisecondsSinceEpoch));
+    final line = _hex(16);
+    _send({'t': 'sticker', 'id': id, 'text': line});
+    _push(ChatLine(id: line, from: From.me, text: '', sticker: id, ts: DateTime.now().millisecondsSinceEpoch));
+  }
+
+  /// React to a message; the same emoji again takes it off.
+  void react(String lineId, String emoji) {
+    if (status != Status.chatting || !reactions.contains(emoji)) return;
+    final i = lines.indexWhere((l) => l.id == lineId);
+    if (i < 0 || lines[i].from == From.sys) return;
+    final next = lines[i].reactMe == emoji ? '' : emoji;
+    _send({'t': 'react', 'id': lineId, 'text': next});
+    _setReact(lineId, me: next);
+  }
+
+  void _setReact(String lineId, {String? me, String? them}) {
+    lines = [for (final l in lines) l.id == lineId ? l.withReact(me: me, them: them) : l];
+    _notify();
   }
 
   void typing(bool on) {
@@ -689,11 +706,17 @@ class AloClient extends ChangeNotifier {
         _setSolo(false);
         _notify();
         if (sound) unawaited(Sounds.play('match'));
+      case 'react':
+        final id = _str(m['id']);
+        final emoji = _str(m['emoji']);
+        if (id.isEmpty || (emoji.isNotEmpty && !reactions.contains(emoji))) break;
+        _setReact(id, them: emoji);
+        if (emoji.isNotEmpty && sound) unawaited(Sounds.play('tap'));
       case 'sticker':
         if (!isSticker(m['id'])) break;
         peerTyping = false;
         _push(ChatLine(
-          id: _hex(16),
+          id: _str(m['line']).isNotEmpty ? _str(m['line']) : _hex(16),
           from: From.them,
           text: '',
           sticker: _str(m['id']),
@@ -703,7 +726,7 @@ class AloClient extends ChangeNotifier {
       case 'msg':
         peerTyping = false;
         _push(ChatLine(
-          id: _hex(16),
+          id: _str(m['id']).isNotEmpty ? _str(m['id']) : _hex(16),
           from: From.them,
           text: _str(m['text']),
           ts: _int(m['ts']) ?? DateTime.now().millisecondsSinceEpoch,
