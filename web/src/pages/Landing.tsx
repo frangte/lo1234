@@ -27,7 +27,7 @@ export default function Landing() {
   const [copied, setCopied] = useState(false)
 
   const share = async () => {
-    const data = { title: 'lo1234', text: 'lô? gì đấy', url: location.origin }
+    const data = { title: 'lô1234', text: 'lô? chat random đại đại, phiến phiến với người lạ', url: location.origin }
     try {
       if (navigator.share) await navigator.share(data)
       else {
@@ -47,10 +47,10 @@ export default function Landing() {
     <div className="lp">
       <div className="lp-col">
         <header className="lp-nav">
-          <Link to="/" className="lp-brand"><Mark />lo1234</Link>
+          <Link to="/" className="lp-brand"><Mark />lô1234</Link>
           <div className="lp-nav-r">
             <SettingsButton />
-            <button className="icon-btn" onClick={share} aria-label="Chia sẻ lo1234"><Share2 size={20} /></button>
+            <button className="icon-btn" onClick={share} aria-label="Chia sẻ lô1234"><Share2 size={20} /></button>
           </div>
         </header>
       </div>
@@ -60,7 +60,7 @@ export default function Landing() {
           {mood === 'vui' ? <DanceHero size={132} className="lp-mascot" /> : <Mascot mood={mood} size={132} bob className="lp-mascot" />}
           <h1 className="lp-h1">
             <span className="alo">lô?</span>
-            <span className="q">gì đấy</span>
+            <span className="q">chat random đại đại,<br />phiến phiến với người lạ</span>
           </h1>
         </div>
 

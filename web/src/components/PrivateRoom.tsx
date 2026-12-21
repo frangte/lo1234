@@ -34,7 +34,7 @@ export function RoomPanel({ s }: { s: State }) {
       <div className="room-acts">
         <button className="btn solid" onClick={() => void copy()}><Copy size={16} /> {copied ? 'Đã chép!' : 'Chép link'}</button>
         {canShare && (
-          <button className="btn" onClick={() => void navigator.share({ title: 'lo1234', text: 'Vô tám với mình nè', url: link }).catch(() => {})}>
+          <button className="btn" onClick={() => void navigator.share({ title: 'lô1234', text: 'Vô tám với mình nè', url: link }).catch(() => {})}>
             <Share2 size={16} /> Gửi
           </button>
         )}

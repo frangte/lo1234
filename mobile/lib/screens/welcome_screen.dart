@@ -103,7 +103,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       children: [
                         SvgPicture.asset('assets/mascot/vui.svg', width: 34, height: 34, excludeFromSemantics: true),
                         const SizedBox(width: 10),
-                        Text('lo1234',
+                        Text('lô1234',
                             style: TextStyle(color: t.fg, fontWeight: FontWeight.w700, fontSize: 18, letterSpacing: -0.36)),
                         const Spacer(),
                         SettingsButton(client: widget.client),
@@ -148,7 +148,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                 ),
                                 const SizedBox(height: 14),
                                 Text(
-                                  'gì đấy',
+                                  'chat random đại đại,\nphiến phiến với người lạ',
                                   style: TextStyle(
                                     color: t.mut,
                                     fontSize: narrow ? 20 : 24,

@@ -59,7 +59,7 @@ class _AloAppState extends State<AloApp> {
     return ListenableBuilder(
       listenable: widget.client,
       builder: (context, child) => MaterialApp(
-        title: 'lo1234',
+        title: 'lô1234',
         debugShowCheckedModeBanner: false,
         scaffoldMessengerKey: _messenger,
         navigatorKey: _nav,
