@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { lottieData } from '../lib/lottie'
+import { lottieData, lottiePlayer } from '../lib/lottie'
 import { Mascot } from './Mascot'
 
 /** The muffin walking and hopping while we look for a stranger (Lottie). Falls back to the still mascot. */
@@ -12,7 +12,7 @@ export function WaitWalk({ size = 150 }: { size?: number }) {
     if (still) return
     let anim: { destroy(): void } | undefined
     let dead = false
-    Promise.all([import('lottie-web/build/player/lottie_light'), lottieData('/lottie/cho.json')])
+    Promise.all([lottiePlayer(), lottieData('/lottie/cho.json')])
       .then(([mod, data]) => {
         if (dead || !box.current) return
         anim = mod.default.loadAnimation({ container: box.current, renderer: 'svg', loop: true, autoplay: true, animationData: data })

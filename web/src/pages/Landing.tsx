@@ -97,7 +97,7 @@ export default function Landing() {
           <Link to="/dieu-khoan">Điều khoản</Link>
           <Link to="/rieng-tu">Quyền riêng tư</Link>
           <a href="mailto:hotro@lo1234.vn">Hỗ trợ</a>
-          <span>© {new Date().getFullYear()} lo1234 · 18+</span>
+          <span>© {new Date().getFullYear()} lô1234 · 18+</span>
         </footer>
       </div>
       {copied && <div className="lp-toast" role="status">Đã copy link</div>}

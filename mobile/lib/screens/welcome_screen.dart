@@ -221,7 +221,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                             _FootLink('Quyền riêng tư', () => Navigator.of(context)
                                 .push(MaterialPageRoute<void>(builder: (_) => const PrivacyScreen()))),
                             Text('Hỗ trợ: hotro@lo1234.vn', style: TextStyle(color: t.mut, fontSize: 13)),
-                            Text('© ${DateTime.now().year} lo1234 · 18+', style: TextStyle(color: t.mut, fontSize: 13)),
+                            Text('© ${DateTime.now().year} lô1234 · 18+', style: TextStyle(color: t.mut, fontSize: 13)),
                           ],
                         ),
                       ),

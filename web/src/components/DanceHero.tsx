@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { lottieData } from '../lib/lottie'
+import { lottieData, lottiePlayer } from '../lib/lottie'
 import { Mascot } from './Mascot'
 
 /** Landing dances (public/lottie). Each plays once, then another one is picked at random. */
@@ -24,7 +24,7 @@ export function DanceHero({ size = 132, className = '' }: { size?: number; class
     let anim: Anim | undefined
     let dead = false
     Promise.all([
-      import('lottie-web/build/player/lottie_light') as Promise<{ default: LottieMod }>,
+      lottiePlayer() as Promise<{ default: LottieMod }>,
       lottieData(`/lottie/${name}.json`),
     ])
       .then(([mod, data]) => {
