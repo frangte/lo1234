@@ -176,7 +176,7 @@ class _KeepAfterEndState extends State<KeepAfterEnd> {
   @override
   Widget build(BuildContext context) {
     final c = widget.client;
-    if (!_open || c.peerPair.isNotEmpty || c.end?.reason == 'report' || c.keep == Keep.done) return const SizedBox.shrink();
+    if (!_open || c.peerPair.isNotEmpty || c.end?.reason == 'report' || c.end?.reason == 'block' || c.keep == Keep.done) return const SizedBox.shrink();
     final t = Tokens.of(context);
     Widget col(String text, Widget? button) => Padding(
           padding: const EdgeInsets.only(top: 10),

@@ -24,6 +24,7 @@ function endText(e: State['end']): string {
   if (!e) return ''
   if (e.by === 'you') {
     if (e.reason === 'report') return 'Đã báo cáo. Bồ sẽ không gặp lại người này nữa.'
+    if (e.reason === 'block') return 'Đã chặn. Bồ sẽ không gặp lại người này nữa.'
     if (e.reason === 'disconnect') return 'Mất kết nối rồi.'
     return 'Bồ đã rời cuộc tám.'
   }
@@ -102,8 +103,8 @@ export default function Chat() {
         {s.status === 'banned' && (
           <div className="center">
             <Mascot mood="gian" size={112} />
-            <h2>Tạm khoá 1 tiếng</h2>
-            <p>Bồ bị nhiều người báo cáo quá. Nghỉ xíu rồi quay lại tám tử tế nha.</p>
+            <h2>Bồ đang bị tạm khoá</h2>
+            <p>Bồ bị báo cáo vì làm phiền người khác. Hết hạn khoá thì quay lại tám tử tế nha.</p>
             <button className="btn" onClick={() => nav('/')}>Về trang chủ</button>
           </div>
         )}
@@ -128,7 +129,7 @@ export default function Chat() {
             bottom={
               s.status === 'ended' ? (
                 <div className="sys" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
-                  <Mascot mood={s.end?.by === 'peer' ? 'buon' : s.end?.reason === 'report' ? 'gian' : 'nhay'} size={72} />
+                  <Mascot mood={s.end?.by === 'peer' ? 'buon' : s.end?.reason === 'report' || s.end?.reason === 'block' ? 'gian' : 'nhay'} size={72} />
                   <b>{endText(s.end)}</b>
                   <KeepAfterEnd s={s} />
                 </div>
@@ -301,8 +302,8 @@ function ReportDialog({ onClose }: { onClose: () => void }) {
     <div className="scrim" onClick={onClose}>
       <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="rep-t" onClick={(e) => e.stopPropagation()}>
         <div className="hd">
-          <h2 id="rep-t">Báo cáo người lạ</h2>
-          <p>Cuộc tám sẽ dừng và bồ sẽ không bị ghép lại với người này. Đoạn chat này được gửi cho đội kiểm duyệt.</p>
+          <h2 id="rep-t">Báo cáo hay chặn</h2>
+          <p>Cả hai đều dừng cuộc tám và bồ sẽ không bị ghép lại với người này. Báo cáo thì đoạn chat được gửi cho đội kiểm duyệt.</p>
         </div>
         <div className="reasons" role="radiogroup">
           {REASONS.map((r) => (
@@ -321,6 +322,14 @@ function ReportDialog({ onClose }: { onClose: () => void }) {
             }}
           >
             Báo cáo
+          </button>
+          <button
+            onClick={() => {
+              alo.block()
+              onClose()
+            }}
+          >
+            Chỉ chặn thôi
           </button>
           <button className="quiet" onClick={onClose}>Huỷ</button>
         </div>

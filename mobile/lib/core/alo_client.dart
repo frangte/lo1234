@@ -471,6 +471,12 @@ class AloClient extends ChangeNotifier {
     _send({'t': 'report', 'reason': reason});
   }
 
+  /// "Chặn": end the chat and never meet this person again, without a report.
+  void block() {
+    _wantSearch = false;
+    _send({'t': 'block'});
+  }
+
   // ---- kết nối lại ----
 
   /// "Muốn tám tiếp": during the chat and for 2 minutes after it ends.
@@ -659,6 +665,8 @@ class AloClient extends ChangeNotifier {
         _wantSearch = false;
         status = Status.banned;
         _notify();
+      case 'masked':
+        _showToast('Mấy từ bậy đã được che với người kia 🙊');
       case 'slow_down':
         _showToast('Từ từ thôi bồ, gõ nhanh quá à 😵');
       case 'game_invited':

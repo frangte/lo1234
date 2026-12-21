@@ -140,7 +140,7 @@ export function configure(opts: { wsUrl?: () => string; onSound?: (s: Sound) => 
 }
 
 /** http(s) base of the API, derived from the WebSocket URL ("wss://x/ws" -> "https://x"). */
-const apiBase = () => wsURL().replace(/^ws/, 'http').replace(/\/ws\/?$/, '')
+export const apiBase = () => wsURL().replace(/^ws/, 'http').replace(/\/ws\/?$/, '')
 
 export class AloClient {
   state: State = initial()
@@ -317,6 +317,12 @@ export class AloClient {
     this.send({ t: 'report', reason })
   }
 
+  /** "Chặn": end the chat and never meet this person again, without a report. */
+  block() {
+    this.wantSearch = false
+    this.send({ t: 'block' })
+  }
+
   /** "Muốn tám tiếp": works during the chat and for 2 minutes after it ends. */
   keep() {
     const s = this.state
@@ -477,6 +483,9 @@ export class AloClient {
       case 'banned':
         this.wantSearch = false
         this.set({ status: 'banned' })
+        break
+      case 'masked':
+        this.toast('Mấy từ bậy đã được che với người kia 🙊')
         break
       case 'slow_down':
         this.toast('Từ từ thôi bồ, gõ nhanh quá à 😵')

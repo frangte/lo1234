@@ -1,0 +1,12 @@
+{
+  "_ghi_chu": "Từ trong \"tu\" được che khi đứng riêng thành một chữ (không che khi nằm trong chữ khác). \"cum_tu\" là cụm nhiều chữ. Không phân biệt hoa thường, có phân biệt dấu. Sửa file này hoặc đặt BADWORDS_FILE trỏ tới file khác.",
+  "tu": [
+    "đm", "dm", "đmm", "dmm", "đcm", "dcm", "đkm", "dkm", "đcmm", "clm", "cmm", "cmn", "vcl", "vkl", "vcc", "vl", "vlz", "đmcs",
+    "địt", "đụ", "đjt", "djt", "đ!t", "lồn", "lòn", "loz", "lol", "cặc", "cak", "buồi", "buoi", "đĩ", "nứng", "chịch", "đéo", "đếch",
+    "fuck", "fucking", "fck", "fuk", "shit", "bitch", "dick", "pussy", "cunt", "porn", "sex"
+  ],
+  "cum_tu": [
+    "địt mẹ", "dit me", "đụ má", "du ma", "đụ mẹ", "con mẹ mày", "con mẹ nó", "mẹ mày", "vãi lồn", "vai lon", "vãi cả lồn",
+    "bú cu", "bú lồn", "bú cặc", "thủ dâm", "óc chó", "đồ chó", "thằng chó", "con chó", "súc vật", "mặt lồn", "cái lồn"
+  ]
+}

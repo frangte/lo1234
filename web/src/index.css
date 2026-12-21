@@ -406,3 +406,21 @@ input, textarea, select { font: inherit; color: inherit; font-size: 16px; }
 .caro button.win { background: var(--fg); color: var(--bg); }
 .caro button.ghost { opacity: .4; background: var(--soft); }
 .caro button:disabled { cursor: default; }
+
+/* ---------- trang kiểm duyệt ---------- */
+.admin { max-width: 760px; margin: 0 auto; padding: 24px 16px 60px; }
+.admin h1 { font-size: 22px; margin: 0; }
+.admin h2 { font-size: 17px; margin: 32px 0 8px; }
+.admin header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.admin .nt-form { display: flex; gap: 8px; margin-top: 16px; }
+.admin-err { color: var(--danger); }
+.admin-toggle { display: flex; align-items: center; gap: 8px; font-size: 14px; margin: 6px 0 14px; }
+.admin-card { border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 10px; }
+.admin-card.done { opacity: .6; }
+.admin-card .meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 14px; }
+.admin-card .transcript { background: var(--soft); border-radius: 10px; padding: 10px 12px; max-height: 260px; overflow: auto; font-size: 14px; }
+.admin-card .transcript p { margin: 0 0 4px; overflow-wrap: anywhere; }
+.admin-card .transcript .reported b { color: var(--danger); }
+.admin-card .acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-card .btn.danger { color: var(--danger); }
+.admin-ban { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }

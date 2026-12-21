@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/nakhoa/alo1234/backend/internal/filter"
 	"github.com/nakhoa/alo1234/backend/internal/game"
 	"github.com/nakhoa/alo1234/backend/internal/region"
 	"github.com/nakhoa/alo1234/backend/internal/store"
@@ -90,6 +91,9 @@ type Hub struct {
 	clients map[*Client]bool
 	byCID   map[string]*Client
 	queue   []*Client
+
+	// Filter masks swear words in chat and DMs (nil = off).
+	Filter *filter.Filter
 }
 
 func New(s *store.Store) *Hub {
@@ -192,6 +196,8 @@ func (h *Hub) handle(c *Client, in *In) {
 		}
 	case "report":
 		h.report(c, in.Reason)
+	case "block":
+		h.block(c)
 	case "keep":
 		h.keep(c)
 	case "game_invite":
@@ -380,8 +386,8 @@ func (h *Hub) endRoom(c *Client, reason string) {
 	r.ended = time.Now()
 	r.a.lastRoom, r.b.lastRoom = r, r
 	peerReason := reason
-	if reason == "report" {
-		peerReason = "leave" // never tell someone they were reported
+	if reason == "report" || reason == "block" {
+		peerReason = "leave" // never tell someone they were reported or blocked
 	}
 	end := time.Now()
 	h.store.SaveSession(&store.SessionMeta{
@@ -418,12 +424,17 @@ func (h *Hub) msg(c *Client, text string) {
 		c.sendJSON(map[string]any{"t": "slow_down"})
 		return
 	}
+	// The transcript keeps what was really typed (for reports); the peer gets the masked text.
+	shown, masked := h.Filter.Clean(text)
+	if masked {
+		c.sendJSON(map[string]any{"t": "masked", "text": shown})
+	}
 	r.msgs++
 	r.lines = append(r.lines, line{from: c, text: text, at: time.Now()})
 	if len(r.lines) > transcriptKeep {
 		r.lines = r.lines[len(r.lines)-transcriptKeep:]
 	}
-	r.peer(c).sendJSON(map[string]any{"t": "msg", "text": text, "ts": time.Now().UnixMilli()})
+	r.peer(c).sendJSON(map[string]any{"t": "msg", "text": shown, "ts": time.Now().UnixMilli()})
 }
 
 func (h *Hub) report(c *Client, reason string) {
@@ -447,6 +458,39 @@ func (h *Hub) report(c *Client, reason string) {
 	h.store.Block(c.cid, p.cid, p.ip)
 	log.Printf("report %s: %s reported %s", rep.ID, c.cid, p.cid)
 	h.endRoom(c, "report")
+}
+
+// block is "chặn" without a report: end the chat, never match these two again,
+// and if they were bồ quen, they aren't any more. No strike, nothing sent to moderators.
+func (h *Hub) block(c *Client) {
+	r := c.room
+	if r == nil {
+		return
+	}
+	p := r.peer(c)
+	h.store.BlockOnly(c.cid, p.cid, p.ip)
+	if r.pair != "" {
+		h.unpair(c, r.pair)
+	}
+	h.endRoom(c, "block")
+}
+
+// Kick disconnects everyone matching a banned device id or IP right away
+// (a moderator just banned them). They see the "banned" screen.
+func (h *Hub) Kick(cid, ip string) int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	n := 0
+	for c := range h.clients {
+		if (cid != "" && c.cid == cid) || (ip != "" && c.ip == ip) {
+			h.dequeue(c)
+			h.endRoom(c, "leave")
+			h.endSolo(c, "quit")
+			c.sendJSON(map[string]any{"t": "banned"})
+			n++
+		}
+	}
+	return n
 }
 
 // ---------- keep in touch ----------
@@ -603,7 +647,11 @@ func (h *Hub) dm(c *Client, in *In) {
 		return
 	}
 	ts := time.Now().UnixMilli()
-	o.sendJSON(map[string]any{"t": "dm", "pair": in.Pair, "text": text, "ts": ts, "id": in.ID})
+	shown, masked := h.Filter.Clean(text)
+	if masked {
+		c.sendJSON(map[string]any{"t": "masked", "text": shown})
+	}
+	o.sendJSON(map[string]any{"t": "dm", "pair": in.Pair, "text": shown, "ts": ts, "id": in.ID})
 	c.sendJSON(map[string]any{"t": "dm_ok", "pair": in.Pair, "id": in.ID, "ts": ts})
 }
 

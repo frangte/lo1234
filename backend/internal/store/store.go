@@ -76,15 +76,34 @@ type Store struct {
 	pairs   map[string]*Pair
 	blocks  map[string]map[string]bool // reporter cid -> set of "cid:x" / "ip:y"
 	strikes map[string][]time.Time     // "cid:x" / "ip:y" -> report times
+	bans    map[string]Ban             // "cid:x" / "ip:y" -> ban set by a moderator
+	done    map[string]Resolution      // report id -> what a moderator did with it
+}
+
+// Ban is a moderator's ban on a device id or IP.
+type Ban struct {
+	Key    string    `json:"key"` // "cid:x" or "ip:y"
+	Until  time.Time `json:"until"`
+	Reason string    `json:"reason,omitempty"`
+	At     time.Time `json:"at"`
+}
+
+// Resolution records how a report was handled: "ignore" or "ban".
+type Resolution struct {
+	Action string    `json:"action"`
+	At     time.Time `json:"at"`
 }
 
 func Open(dir string) (*Store, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, err
 	}
-	s := &Store{dir: dir, pairs: map[string]*Pair{}, blocks: map[string]map[string]bool{}, strikes: map[string][]time.Time{}}
+	s := &Store{dir: dir, pairs: map[string]*Pair{}, blocks: map[string]map[string]bool{}, strikes: map[string][]time.Time{},
+		bans: map[string]Ban{}, done: map[string]Resolution{}}
 	_ = s.readJSON("pairs.json", &s.pairs)
 	_ = s.readJSON("blocks.json", &s.blocks)
+	_ = s.readJSON("bans.json", &s.bans)
+	_ = s.readJSON("reports_done.json", &s.done)
 	s.pruneLocked()
 	return s, nil
 }
@@ -135,6 +154,15 @@ func (s *Store) DeletePair(id, cid string) *Pair {
 // Block records that reporter never wants to see target (by device id and IP) again,
 // and adds a strike against the target.
 func (s *Store) Block(reporterCID, targetCID, targetIP string) {
+	s.block(reporterCID, targetCID, targetIP, true)
+}
+
+// BlockOnly is "chặn" without a report: no strike against the target.
+func (s *Store) BlockOnly(cid, targetCID, targetIP string) {
+	s.block(cid, targetCID, targetIP, false)
+}
+
+func (s *Store) block(reporterCID, targetCID, targetIP string, strike bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	set := s.blocks[reporterCID]
@@ -146,10 +174,12 @@ func (s *Store) Block(reporterCID, targetCID, targetIP string) {
 	if targetIP != "" {
 		set["ip:"+targetIP] = true
 	}
-	now := time.Now()
-	s.strikes["cid:"+targetCID] = append(s.strikes["cid:"+targetCID], now)
-	if targetIP != "" {
-		s.strikes["ip:"+targetIP] = append(s.strikes["ip:"+targetIP], now)
+	if strike {
+		now := time.Now()
+		s.strikes["cid:"+targetCID] = append(s.strikes["cid:"+targetCID], now)
+		if targetIP != "" {
+			s.strikes["ip:"+targetIP] = append(s.strikes["ip:"+targetIP], now)
+		}
 	}
 	s.writeJSON("blocks.json", s.blocks)
 }
@@ -177,6 +207,9 @@ func (s *Store) Banned(cid, ip string) bool {
 
 func (s *Store) bannedKeyLocked(k string) bool {
 	now := time.Now()
+	if b, ok := s.bans[k]; ok && now.Before(b.Until) {
+		return true
+	}
 	var recent []time.Time
 	for _, t := range s.strikes[k] {
 		if now.Sub(t) < banWindow {
@@ -188,6 +221,56 @@ func (s *Store) bannedKeyLocked(k string) bool {
 		return false
 	}
 	return now.Sub(recent[len(recent)-1]) < banFor
+}
+
+// BanKey bans "cid:x" / "ip:y" until the given time (moderator action).
+func (s *Store) BanKey(key string, until time.Time, reason string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.bans[key] = Ban{Key: key, Until: until, Reason: reason, At: time.Now()}
+	s.writeJSON("bans.json", s.bans)
+}
+
+// Unban lifts a moderator ban and forgets the report strikes for key.
+func (s *Store) Unban(key string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.bans, key)
+	delete(s.strikes, key)
+	s.writeJSON("bans.json", s.bans)
+}
+
+// Bans lists the bans still in force.
+func (s *Store) Bans() []Ban {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := time.Now()
+	out := []Ban{}
+	for _, b := range s.bans {
+		if now.Before(b.Until) {
+			out = append(out, b)
+		}
+	}
+	return out
+}
+
+// Resolve marks a report as handled.
+func (s *Store) Resolve(reportID, action string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.done[reportID] = Resolution{Action: action, At: time.Now()}
+	s.writeJSON("reports_done.json", s.done)
+}
+
+// Resolutions returns a copy of how reports were handled, by report id.
+func (s *Store) Resolutions() map[string]Resolution {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make(map[string]Resolution, len(s.done))
+	for k, v := range s.done {
+		out[k] = v
+	}
+	return out
 }
 
 func (s *Store) SaveReport(r *Report) {

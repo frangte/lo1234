@@ -14,6 +14,7 @@ Mỗi frame là JSON, có field `t` là loại tin.
 | `msg` | `text` | gửi tin |
 | `typing` | `on: bool` | đang gõ / ngừng gõ |
 | `report` | `reason` | báo cáo, chặn và kết thúc cuộc tám |
+| `block` | | chặn: dừng cuộc tám, không bao giờ ghép lại, không gửi báo cáo, không tính gậy. Người kia chỉ thấy `ended` lý do `leave` |
 | `keep` | | muốn tám tiếp (thành bồ quen). Dùng được trong lúc tám và 2 phút sau khi cuộc tám kết thúc |
 | `call` | `pair` | rủ bồ quen tám lại (cả hai phải đang không tám với ai) |
 | `call_accept` / `call_decline` | `pair` | nhận / từ chối lời rủ (lời rủ hết hạn sau 45 giây) |
@@ -44,6 +45,7 @@ Mỗi frame là JSON, có field `t` là loại tin.
 | `banned` | | bị khoá tạm |
 | `slow_down` | | gửi nhanh quá |
 | `keep_sent` / `keep_req` | | mình đã rủ / người kia rủ |
+| `masked` | `text` | tin mình vừa gửi có từ bậy, người kia nhận bản đã che `*` (bộ lọc: `backend/internal/filter/badwords.json` hoặc `BADWORDS_FILE`) |
 | `keep_fail` | | người kia đã off |
 | `kept` | `pair, expires, late` | thành bồ quen. `late` = mình đang tám với người khác rồi |
 | `call` | `pair` | bồ quen rủ mình tám lại |
@@ -76,3 +78,13 @@ Mỗi frame là JSON, có field `t` là loại tin.
 | `doanso` (Đoán số 1–100) | `{n}`, `{next:true}` | `lo, hi, guesses[{by,n,hint}], turn, winner, score, round, you`, `secret` chỉ có khi đã trúng |
 | `nhanh` (Ai nhanh hơn) | `{round, ms}` hoặc `{round, early:true}` | `round, delay` (ms chờ trước khi bấm), `tapped, peerTapped, last{ms,winner}, score, target, winner, you`. Ai đủ 3 điểm thắng |
 | `tau` (Bắn tàu, biển 8x8, tàu 4-3-2-2) | `{shuffle:true}` xếp lại, `{ready:true}`, `{cell}` bắn (0–63). Bắn trúng được bắn tiếp | `size, mine[], theirs[]` (mỗi ô: `""` nước, `s` tàu, `x` trúng, `o` trượt, `k` tàu chìm; tàu người lạ chỉ lộ khi hết ván), `ready, peerReady, playing, turn, winner, last{by,cell,result}, left, ships, you` |
+
+## Kiểm duyệt
+
+Trang `/admin` trên web (nhập `ADMIN_TOKEN`). API, đều cần header `Authorization: Bearer <ADMIN_TOKEN>`:
+
+- `GET /api/admin/reports` → báo cáo mới nhất trước, kèm `times` (người đó bị báo cáo mấy lần), `banned`, `done`.
+- `POST /api/admin/resolve` `{"report": id, "action": "ignore"|"ban", "days": 1|7|0}`: `days: 0` = vĩnh viễn. Khoá theo thiết bị (không khoá IP, vì nhiều máy dùng chung IP nhà mạng), người đang online bị đá ra ngay.
+- `GET /api/admin/bans`, `POST /api/admin/unban` `{"key": "cid:…"}`.
+
+Dữ liệu nằm trong `DATA_DIR`: `reports.jsonl` (báo cáo kèm đoạn chat gốc, chưa che), `reports_done.json`, `bans.json`, `blocks.json`.

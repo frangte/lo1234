@@ -91,7 +91,7 @@ export function KeepAfterEnd({ s }: { s: State }) {
     const t = setTimeout(() => setOpen(false), 115_000)
     return () => clearTimeout(t)
   }, [])
-  if (s.peerPair || s.end?.reason === 'report' || s.keep === 'done') return null
+  if (s.peerPair || s.end?.reason === 'report' || s.end?.reason === 'block' || s.keep === 'done') return null
   if (!open) return null
   if (s.keep === 'asked')
     return (

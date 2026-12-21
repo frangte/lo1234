@@ -9,7 +9,9 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
+	"github.com/nakhoa/alo1234/backend/internal/filter"
 	"github.com/nakhoa/alo1234/backend/internal/geo"
 	"github.com/nakhoa/alo1234/backend/internal/hub"
 	"github.com/nakhoa/alo1234/backend/internal/names"
@@ -38,6 +40,11 @@ func main() {
 		log.Fatalf("store: %v", err)
 	}
 	h := hub.New(st)
+	badWords, err := filter.Load(os.Getenv("BADWORDS_FILE"))
+	if err != nil {
+		log.Fatalf("badwords: %v", err)
+	}
+	h.Filter = badWords
 
 	// Optional IP→city database (DB-IP "IP to City Lite", MMDB format) for guessing the province.
 	geoDB, err := geo.Open(os.Getenv("GEOIP_DB"))
@@ -74,6 +81,17 @@ func main() {
 	// Moderator endpoints. Disabled unless ADMIN_TOKEN is set.
 	admin := func(fn http.HandlerFunc) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
+			// The moderator page (/admin on the web app) may live on another origin.
+			if o := r.Header.Get("Origin"); o != "" && originOK(o, origins) {
+				w.Header().Set("Access-Control-Allow-Origin", o)
+				w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
+				w.Header().Set("Access-Control-Allow-Methods", "GET, POST")
+				w.Header().Set("Vary", "Origin")
+			}
+			if r.Method == http.MethodOptions {
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
 			tok := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 			if adminToken == "" || subtle.ConstantTimeCompare([]byte(tok), []byte(adminToken)) != 1 {
 				http.Error(w, "unauthorized", http.StatusUnauthorized)
@@ -90,7 +108,77 @@ func main() {
 		return n
 	}
 	mux.HandleFunc("/api/admin/reports", admin(func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, st.Reports(limit(r)))
+		// Newest first, each with how it was handled and how many times that person was reported.
+		reps := st.Reports(limit(r))
+		done := st.Resolutions()
+		count := map[string]int{}
+		for _, rp := range reps {
+			count[rp.ReportedCID]++
+		}
+		out := make([]map[string]any, 0, len(reps))
+		for i := len(reps) - 1; i >= 0; i-- {
+			rp := reps[i]
+			m := map[string]any{"report": rp, "times": count[rp.ReportedCID], "banned": st.Banned(rp.ReportedCID, rp.ReportedIP)}
+			if d, ok := done[rp.ID]; ok {
+				m["done"] = d
+			}
+			out = append(out, m)
+		}
+		writeJSON(w, out)
+	}))
+	// POST {"report":"id","action":"ignore"|"ban","days":7} – days 0 = forever.
+	mux.HandleFunc("/api/admin/resolve", admin(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "POST only", http.StatusMethodNotAllowed)
+			return
+		}
+		var in struct {
+			Report string `json:"report"`
+			Action string `json:"action"`
+			Days   int    `json:"days"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil || in.Report == "" || (in.Action != "ignore" && in.Action != "ban") {
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+		var rep *store.Report
+		for _, rp := range st.Reports(1000) {
+			if rp.ID == in.Report {
+				rp := rp
+				rep = &rp
+			}
+		}
+		if rep == nil {
+			http.Error(w, "no such report", http.StatusNotFound)
+			return
+		}
+		kicked := 0
+		if in.Action == "ban" {
+			until := time.Now().AddDate(100, 0, 0)
+			if in.Days > 0 {
+				until = time.Now().Add(time.Duration(in.Days) * 24 * time.Hour)
+			}
+			// Device id only: in Vietnam many phones share one carrier IP, so an IP ban would hit strangers.
+			st.BanKey("cid:"+rep.ReportedCID, until, "report "+rep.ID)
+			kicked = h.Kick(rep.ReportedCID, "")
+		}
+		st.Resolve(in.Report, in.Action)
+		writeJSON(w, map[string]any{"ok": true, "kicked": kicked})
+	}))
+	mux.HandleFunc("/api/admin/bans", admin(func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, st.Bans())
+	}))
+	// POST {"key":"cid:x"|"ip:y"}
+	mux.HandleFunc("/api/admin/unban", admin(func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Key string `json:"key"`
+		}
+		if r.Method != http.MethodPost || json.NewDecoder(r.Body).Decode(&in) != nil || in.Key == "" {
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+		st.Unban(in.Key)
+		writeJSON(w, map[string]any{"ok": true})
 	}))
 	mux.HandleFunc("/api/admin/sessions", admin(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, st.Sessions(limit(r)))
@@ -123,4 +211,17 @@ func spa(dir string) http.Handler {
 		}
 		fs.ServeHTTP(w, r)
 	})
+}
+
+// originOK: with no ALLOWED_ORIGINS set (local dev) any origin may call; otherwise only the listed ones.
+func originOK(o string, allowed []string) bool {
+	if len(allowed) == 0 {
+		return true
+	}
+	for _, a := range allowed {
+		if a == o {
+			return true
+		}
+	}
+	return false
 }

@@ -38,6 +38,7 @@ String endText(EndInfo? e) {
   if (e == null) return '';
   if (e.by == 'you') {
     if (e.reason == 'report') return 'Đã báo cáo. Bồ sẽ không gặp lại người này nữa.';
+    if (e.reason == 'block') return 'Đã chặn. Bồ sẽ không gặp lại người này nữa.';
     if (e.reason == 'disconnect') return 'Mất kết nối rồi.';
     return 'Bồ đã rời cuộc tám.';
   }
@@ -279,8 +280,8 @@ class _ChatScreenState extends State<ChatScreen> {
       case Status.banned:
         content = _CenterBox(children: [
           const Mascot(mood: Mood.gian, size: 112),
-          const _H2('Tạm khoá 1 tiếng'),
-          const _P('Bồ bị nhiều người báo cáo quá. Nghỉ xíu rồi quay lại tám tử tế nha.'),
+          const _H2('Bồ đang bị tạm khoá'),
+          const _P('Bồ bị báo cáo vì làm phiền người khác. Hết hạn khoá thì quay lại tám tử tế nha.'),
           AloButton(label: 'Về trang chủ', onPressed: () => Navigator.of(context).maybePop()),
         ]);
       case Status.chatting:
@@ -317,7 +318,7 @@ class _ChatScreenState extends State<ChatScreen> {
                       Mascot(
                         mood: end?.by == 'peer'
                             ? Mood.buon
-                            : end?.reason == 'report'
+                            : (end?.reason == 'report' || end?.reason == 'block')
                                 ? Mood.gian
                                 : Mood.nhay,
                         size: 72,
@@ -686,9 +687,9 @@ class _ReportDialogState extends State<_ReportDialog> {
   Widget build(BuildContext context) {
     final t = Tokens.of(context);
     return AloDialog(
-      title: 'Báo cáo người lạ',
+      title: 'Báo cáo hay chặn',
       body: const Text(
-        'Cuộc tám sẽ dừng và bồ sẽ không bị ghép lại với người này. Đoạn chat này được gửi cho đội kiểm duyệt.',
+        'Cả hai đều dừng cuộc tám và bồ sẽ không bị ghép lại với người này. Báo cáo thì đoạn chat được gửi cho đội kiểm duyệt.',
       ),
       middle: Column(
         mainAxisSize: MainAxisSize.min,
@@ -724,6 +725,11 @@ class _ReportDialogState extends State<_ReportDialog> {
           Navigator.of(context).pop();
           client.report(reason);
         }, danger: true),
+        DialogOpt('Chỉ chặn thôi', () {
+          final client = widget.client;
+          Navigator.of(context).pop();
+          client.block();
+        }),
         DialogOpt('Huỷ', () => Navigator.of(context).pop(), quiet: true),
       ],
     );

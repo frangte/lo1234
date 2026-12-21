@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { CallBanner } from './components/Again'
 import Layout from './components/Layout'
+import Admin from './pages/Admin'
 import Chat from './pages/Chat'
 import Landing from './pages/Landing'
 import { Privacy, Terms } from './pages/Legal'
@@ -16,6 +17,7 @@ export default function App() {
           <Route path="/dieu-khoan" element={<Terms />} />
           <Route path="/rieng-tu" element={<Privacy />} />
         </Route>
+        <Route path="/admin" element={<Admin />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
