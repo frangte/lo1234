@@ -18,7 +18,7 @@ type Msg = { id: number; from: 'bot' | 'me'; body: string }
 const FEATURES = [
   { icon: MessageSquare, text: 'Chỉ nhắn chữ, hông cần đăng ký' },
   { icon: Gamepad2, text: 'Có game chơi chung' },
-  { icon: SkipForward, text: 'Chán thì qua người khác' },
+  { icon: SkipForward, text: 'Chán thì té, tìm người khác' },
 ]
 
 export default function Landing() {
@@ -40,7 +40,7 @@ export default function Landing() {
     }
   }
 
-  const intro = ['sông sâu nước chảy đá mòn', 'khi xưa còn nhỏ, sau này lớn lên']
+  const intro = ['sông sâu nước chảy đá mòn', 'hồi xưa còn nhỏ, sau này lớn lên']
   const all: Msg[] = [...intro.map((body, i) => ({ id: -1 - i, from: 'bot' as const, body })), { id: -9, from: 'me', body: 'má, khùng...' }]
 
   return (

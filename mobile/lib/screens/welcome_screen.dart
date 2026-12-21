@@ -11,7 +11,7 @@ import '../widgets/typing_dots.dart';
 import 'legal_screen.dart';
 import 'start.dart';
 
-const _intro = ['sông sâu nước chảy đá mòn', 'khi xưa còn nhỏ, sau này lớn lên'];
+const _intro = ['sông sâu nước chảy đá mòn', 'hồi xưa còn nhỏ, sau này lớn lên'];
 
 class _Msg {
   final int id;
@@ -186,9 +186,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                         runSpacing: 12,
                         children: [
                           for (final (icon, text) in const [
-                            (Icons.chat_bubble_outline, 'Chỉ nhắn chữ, hông cần đăng ký'),
+                            (Icons.chat_bubble_outline, 'Chỉ nhắn chữ, không cần đăng ký'),
                             (Icons.sports_esports_outlined, 'Có game chơi chung'),
-                            (Icons.skip_next_outlined, 'Chán thì qua người khác'),
+                            (Icons.skip_next_outlined, 'Chán thì té, tìm người khác'),
                           ])
                             Row(
                               mainAxisSize: MainAxisSize.min,
