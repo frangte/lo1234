@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:lottie/lottie.dart';
 import '../core/alo_client.dart';
 import '../core/models.dart';
 import 'buttons.dart';
@@ -257,20 +258,17 @@ class _PresetChipsState extends State<PresetChips> {
       );
     }
 
-    final List<Widget> chips;
-    if (!said) {
-      if (_openers.isEmpty) return const SizedBox.shrink();
-      chips = [
+    final chips = <Widget>[
+      chip(icon: Icons.emoji_emotions_outlined, tooltip: 'Sticker muffin', onTap: () => showStickerSheet(context, c)),
+      if (!said && _openers.isNotEmpty) ...[
         chip(icon: Icons.casino_outlined, tooltip: 'Đổi câu khác', onTap: () => setState(_shuffle)),
         for (final s in _openers) chip(text: s, onTap: () => c.say(s)),
-      ];
-    } else {
-      if (c.presets.traLoiNhanh.isEmpty) return const SizedBox.shrink();
-      chips = [
+      ],
+      if (said && c.presets.traLoiNhanh.isNotEmpty) ...[
         chip(icon: Icons.bolt, tooltip: 'Trả lời nhanh', on: _quick, onTap: () => setState(() => _quick = !_quick)),
         if (_quick) for (final s in c.presets.traLoiNhanh) chip(text: s, onTap: () => c.say(s)),
-      ];
-    }
+      ],
+    ];
     return SizedBox(
       height: 40,
       child: ListView(
@@ -280,4 +278,44 @@ class _PresetChipsState extends State<PresetChips> {
       ),
     );
   }
+}
+
+/// Grid of animated muffin stickers; tapping one sends it.
+void showStickerSheet(BuildContext context, AloClient client) {
+  final t = Tokens.of(context);
+  showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: t.sheet,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: SizedBox(
+        height: 300,
+        child: GridView.count(
+          crossAxisCount: 4,
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          children: [
+            for (final (id, name) in stickers)
+              Semantics(
+                button: true,
+                label: name,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    client.sendSticker(id);
+                  },
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      ExcludeSemantics(child: Lottie.asset('assets/lottie/$id.json', width: 56, height: 56)),
+                      Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: t.mut, fontSize: 11)),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
 }

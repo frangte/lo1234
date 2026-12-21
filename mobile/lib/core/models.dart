@@ -10,11 +10,48 @@ class ChatLine {
   final From from;
   final String text;
   final int ts; // epoch millis
-  const ChatLine({required this.id, required this.from, required this.text, required this.ts});
 
-  Map<String, dynamic> toJson() => {'id': id, 'from': from.name, 'text': text, 'ts': ts};
-  factory ChatLine.fromJson(Map<String, dynamic> j) =>
-      ChatLine(id: j['id'] as String, from: From.values.byName(j['from'] as String), text: j['text'] as String, ts: j['ts'] as int);
+  /// A muffin sticker (file name in assets/lottie); text is empty then.
+  final String sticker;
+  const ChatLine({required this.id, required this.from, required this.text, required this.ts, this.sticker = ''});
+
+  Map<String, dynamic> toJson() => {'id': id, 'from': from.name, 'text': text, 'ts': ts, if (sticker.isNotEmpty) 'sticker': sticker};
+  factory ChatLine.fromJson(Map<String, dynamic> j) => ChatLine(
+        id: j['id'] as String,
+        from: From.values.byName(j['from'] as String),
+        text: j['text'] as String,
+        ts: j['ts'] as int,
+        sticker: isSticker(j['sticker']) ? j['sticker'] as String : '',
+      );
+}
+
+/// Muffin stickers: (id, name). Lottie files in assets/lottie; same list on the server and the web.
+const stickers = <(String, String)>[
+  ('vui', 'Vui'),
+  ('cuoi', 'Cười'),
+  ('yeu', 'Thương'),
+  ('ngacnhien', 'Ngạc nhiên'),
+  ('buon', 'Buồn'),
+  ('gian', 'Giận'),
+  ('ngu', 'Buồn ngủ'),
+  ('nhay', 'Nhảy cẫng'),
+  ('cho', 'Đi dạo'),
+  ('win', 'Ăn mừng'),
+  ('lose', 'Xỉu'),
+  ('dance-quay', 'Quẩy'),
+  ('dance-lac', 'Lắc'),
+  ('dance-floss', 'Floss'),
+  ('dance-moonwalk', 'Moonwalk'),
+  ('dance-siuuu', 'Siuuu'),
+];
+
+bool isSticker(Object? id) => id is String && stickers.any((s) => s.$1 == id);
+
+String stickerName(String id) {
+  for (final s in stickers) {
+    if (s.$1 == id) return s.$2;
+  }
+  return '';
 }
 
 /// Why a chat ended. reason: skip | leave | disconnect | report. by: you | peer.

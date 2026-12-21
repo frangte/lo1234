@@ -74,6 +74,8 @@ export type ChatLine = {
   text: string
   ts: number
   status?: 'sending' | 'sent' | 'failed'
+  /** A muffin sticker (Lottie file name in /lottie); text is empty then. */
+  sticker?: string
 }
 
 export type Friend = {

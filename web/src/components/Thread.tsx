@@ -1,6 +1,8 @@
 import { Ghost } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import type { ChatLine } from '../lib/storage'
+import { STICKERS } from '../lib/alo'
+import { LottieView } from './LottieView'
 
 const hhmm = (ts: number) => new Date(ts).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
 
@@ -30,6 +32,7 @@ export function Thread({
   }, [lines.length, typing, bottom])
 
   const GAP = 5 * 60_000
+  const lastStickers = new Set(lines.filter((l) => l.sticker).slice(-3).map((l) => l.id))
   return (
     <div className="scroll dm" ref={ref} aria-live="polite">
       {top}
@@ -47,7 +50,14 @@ export function Thread({
             {newTime && <div className="stamp">{hhmm(l.ts)}</div>}
             <div className={`brow ${me ? 'me' : 'them'} ${sameAsNext ? '' : 'last'}`}>
               {!me && <span className="av xs">{sameAsNext ? null : peer.avatar}</span>}
-              <div className={`bubble ${shape} ${l.status === 'failed' ? 'failed' : ''}`}>{l.text}</div>
+              {l.sticker ? (
+                <div className="sticker" role="img" aria-label={`Sticker muffin: ${STICKERS.find((s) => s.id === l.sticker)?.name ?? ''}`}>
+                  {/* only the newest few keep looping, so a long chat doesn't animate forever */}
+                  <LottieView src={`/lottie/${l.sticker}.json`} size={120} loop={lastStickers.has(l.id)} />
+                </div>
+              ) : (
+                <div className={`bubble ${shape} ${l.status === 'failed' ? 'failed' : ''}`}>{l.text}</div>
+              )}
             </div>
             {me && l.status === 'sending' && !sameAsNext && <div className="bnote">Đang gửi…</div>}
             {me && l.status === 'failed' && <div className="bnote err">Chưa gửi được</div>}

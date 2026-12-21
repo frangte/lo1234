@@ -1,4 +1,4 @@
-import { ChevronLeft, Flag, Gamepad2, X, Zap } from 'lucide-react'
+import { ChevronLeft, Flag, Gamepad2, Sticker, X, Zap } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { StartButton, TopBar } from '../components/Layout'
@@ -16,6 +16,7 @@ import { flag, useAlo } from '../lib/useAlo'
 import { OnlineCount } from './Home'
 import { FriendList, KeepAfterEnd, KeepButton } from '../components/Again'
 import { PresetChips } from '../components/Presets'
+import { StickerPanel } from '../components/Stickers'
 import { SOLO_GAMES } from '../lib/alo'
 
 const SEARCH_LINES = ['Đang tìm người lạ cho bồ…', 'Đợi xíu, sắp có người rồi…', 'Đang lùng khắp nơi…', 'Kiên nhẫn chút xíu nha…']
@@ -38,6 +39,7 @@ export default function Chat() {
   const [sheet, setSheet] = useState<'none' | 'games' | 'report'>('none')
   const [review, setReview] = useState<ChatLine[] | null>(null)
   const [quick, setQuick] = useState(false)
+  const [stickers, setStickers] = useState(false)
   const soloGame = s.status === 'searching' && s.game?.solo ? s.game : null
 
   const inChat = s.status === 'chatting'
@@ -137,7 +139,8 @@ export default function Chat() {
             }
           />
         )}
-        {inChat && <PresetChips s={s} quick={quick} />}
+        {inChat && stickers && <StickerPanel onClose={() => setStickers(false)} />}
+        {inChat && !stickers && <PresetChips s={s} quick={quick} />}
         {inChat && (
           <Composer
             placeholder={s.peerPair ? 'Nhắn cho bồ quen…' : 'Nhắn cho người lạ…'}
@@ -145,11 +148,16 @@ export default function Chat() {
             onTyping={(on) => alo.typing(on)}
             autoFocus
             leading={
-              s.lines.some((l) => l.from === 'me') && s.presets.tra_loi_nhanh.length > 0 ? (
-                <button type="button" className={`lead ${quick ? 'on' : ''}`} aria-label="Trả lời nhanh" aria-pressed={quick} title="Trả lời nhanh" onClick={() => setQuick((q) => !q)}>
-                  <Zap size={18} />
+              <>
+                <button type="button" className={`lead ${stickers ? 'on' : ''}`} aria-label="Sticker muffin" aria-pressed={stickers} title="Sticker muffin" onClick={() => setStickers((v) => !v)}>
+                  <Sticker size={18} />
                 </button>
-              ) : undefined
+                {s.lines.some((l) => l.from === 'me') && s.presets.tra_loi_nhanh.length > 0 && (
+                  <button type="button" className={`lead ${quick ? 'on' : ''}`} aria-label="Trả lời nhanh" aria-pressed={quick} title="Trả lời nhanh" onClick={() => setQuick((q) => !q)}>
+                    <Zap size={18} />
+                  </button>
+                )}
+              </>
             }
           />
         )}

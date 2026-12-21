@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:lottie/lottie.dart';
 import '../core/models.dart';
 import 'tokens.dart';
 import 'typing_dots.dart';
@@ -119,6 +120,8 @@ class _ThreadState extends State<Thread> {
     final typing = widget.typing;
     final items = <Widget>[];
     if (widget.top != null) items.add(widget.top!);
+    // Only the newest few stickers keep looping, so a long chat doesn't animate forever.
+    final looping = lines.where((l) => l.sticker.isNotEmpty).map((l) => l.id).toList().reversed.take(3).toSet();
     for (var i = 0; i < lines.length; i++) {
       final l = lines[i];
       if (l.from == From.sys) {
@@ -144,6 +147,8 @@ class _ThreadState extends State<Thread> {
           Bubble(
             me: l.from == From.me,
             text: l.text,
+            sticker: l.sticker,
+            loopSticker: looping.contains(l.id),
             joinTop: sameAsPrev,
             joinBottom: sameAsNext,
             last: !sameAsNext,
@@ -175,11 +180,15 @@ class Bubble extends StatelessWidget {
   final bool last;
   final bool typing;
   final String avatar;
+  final String sticker;
+  final bool loopSticker;
   const Bubble({
     super.key,
     required this.me,
     this.avatar = '',
     this.text = '',
+    this.sticker = '',
+    this.loopSticker = true,
     this.joinTop = false,
     this.joinBottom = false,
     this.last = false,
@@ -205,6 +214,15 @@ class Bubble extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           if (!me) ...[StrangerAvatar(visible: !joinBottom, mood: avatar), const SizedBox(width: 8)],
+          if (sticker.isNotEmpty)
+            Semantics(
+              label: 'Sticker muffin: ${stickerName(sticker)}',
+              image: true,
+              child: ExcludeSemantics(
+                child: Lottie.asset('assets/lottie/$sticker.json', width: 120, height: 120, repeat: loopSticker),
+              ),
+            )
+          else
           Flexible(
             child: ConstrainedBox(
               constraints: BoxConstraints(maxWidth: maxW),

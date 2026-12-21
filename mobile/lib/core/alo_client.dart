@@ -462,6 +462,13 @@ class AloClient extends ChangeNotifier {
     _push(ChatLine(id: _hex(16), from: From.me, text: t, ts: DateTime.now().millisecondsSinceEpoch));
   }
 
+  /// Send a muffin sticker.
+  void sendSticker(String id) {
+    if (status != Status.chatting || !isSticker(id)) return;
+    _send({'t': 'sticker', 'id': id});
+    _push(ChatLine(id: _hex(16), from: From.me, text: '', sticker: id, ts: DateTime.now().millisecondsSinceEpoch));
+  }
+
   void typing(bool on) {
     if (status == Status.chatting) _send({'t': 'typing', 'on': on});
   }
@@ -643,6 +650,17 @@ class AloClient extends ChangeNotifier {
         _setSolo(false);
         _notify();
         if (sound) unawaited(Sounds.play('match'));
+      case 'sticker':
+        if (!isSticker(m['id'])) break;
+        peerTyping = false;
+        _push(ChatLine(
+          id: _hex(16),
+          from: From.them,
+          text: '',
+          sticker: _str(m['id']),
+          ts: _int(m['ts']) ?? DateTime.now().millisecondsSinceEpoch,
+        ));
+        if (sound) unawaited(Sounds.play('msg'));
       case 'msg':
         peerTyping = false;
         _push(ChatLine(

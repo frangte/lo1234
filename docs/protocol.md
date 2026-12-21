@@ -14,6 +14,7 @@ Mỗi frame là JSON, có field `t` là loại tin.
 | `msg` | `text` | gửi tin |
 | `typing` | `on: bool` | đang gõ / ngừng gõ |
 | `report` | `reason` | báo cáo, chặn và kết thúc cuộc tám |
+| `sticker` | `id` | gửi sticker muffin (động). `id` là tên file Lottie: vui, cuoi, yeu, ngacnhien, buon, gian, ngu, nhay, cho, win, lose, dance-quay, dance-lac, dance-floss, dance-moonwalk, dance-siuuu. Người kia nhận `{t:"sticker", id, ts}` |
 | `block` | | chặn: dừng cuộc tám, không bao giờ ghép lại, không gửi báo cáo, không tính gậy. Người kia chỉ thấy `ended` lý do `leave` |
 | `keep` | | muốn tám tiếp (thành bồ quen). Dùng được trong lúc tám và 2 phút sau khi cuộc tám kết thúc |
 | `call` | `pair` | rủ bồ quen tám lại (cả hai phải đang không tám với ai) |

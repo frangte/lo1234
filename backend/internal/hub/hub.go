@@ -198,6 +198,8 @@ func (h *Hub) handle(c *Client, in *In) {
 		h.report(c, in.Reason)
 	case "block":
 		h.block(c)
+	case "sticker":
+		h.sticker(c, in.ID)
 	case "keep":
 		h.keep(c)
 	case "game_invite":
@@ -435,6 +437,30 @@ func (h *Hub) msg(c *Client, text string) {
 		r.lines = r.lines[len(r.lines)-transcriptKeep:]
 	}
 	r.peer(c).sendJSON(map[string]any{"t": "msg", "text": shown, "ts": time.Now().UnixMilli()})
+}
+
+// Stickers are the muffin's Lottie animations (web/public/lottie, mobile/assets/lottie).
+var Stickers = map[string]bool{
+	"vui": true, "cuoi": true, "yeu": true, "buon": true, "gian": true, "ngacnhien": true, "ngu": true, "nhay": true,
+	"cho": true, "win": true, "lose": true,
+	"dance-floss": true, "dance-lac": true, "dance-moonwalk": true, "dance-quay": true, "dance-siuuu": true,
+}
+
+func (h *Hub) sticker(c *Client, id string) {
+	r := c.room
+	if r == nil || !Stickers[id] {
+		return
+	}
+	if !c.allow() {
+		c.sendJSON(map[string]any{"t": "slow_down"})
+		return
+	}
+	r.msgs++
+	r.lines = append(r.lines, line{from: c, text: "[sticker " + id + "]", at: time.Now()})
+	if len(r.lines) > transcriptKeep {
+		r.lines = r.lines[len(r.lines)-transcriptKeep:]
+	}
+	r.peer(c).sendJSON(map[string]any{"t": "sticker", "id": id, "ts": time.Now().UnixMilli()})
 }
 
 func (h *Hub) report(c *Client, reason string) {

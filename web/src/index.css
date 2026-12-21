@@ -424,3 +424,13 @@ input, textarea, select { font: inherit; color: inherit; font-size: 16px; }
 .admin-card .acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .admin-card .btn.danger { color: var(--danger); }
 .admin-ban { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
+
+/* ---------- sticker muffin ---------- */
+.sticker { width: 120px; height: 120px; }
+.stickers { border-top: 1px solid var(--line); background: var(--bg); padding: 6px 10px 0; }
+.stickers .hd { display: flex; align-items: center; justify-content: space-between; padding: 0 4px; font-size: 14px; }
+.stickers .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; max-height: 230px; overflow-y: auto; padding-bottom: 6px; }
+.stickers .grid button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; border-radius: 12px; }
+.stickers .grid button:hover, .stickers .grid button:active { background: var(--soft); }
+.stickers .grid small { font-size: 11px; color: var(--mut); }
+.pill .lead + .lead { margin-left: -6px; }

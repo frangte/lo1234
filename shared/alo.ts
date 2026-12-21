@@ -29,6 +29,26 @@ export type Status = 'connecting' | 'idle' | 'searching' | 'chatting' | 'ended' 
 
 export type EndInfo = { reason: string; by: 'you' | 'peer' }
 
+/** Muffin stickers: Lottie files in web/public/lottie and mobile/assets/lottie (same list on the server). */
+export const STICKERS: { id: string; name: string }[] = [
+  { id: 'vui', name: 'Vui' },
+  { id: 'cuoi', name: 'Cười' },
+  { id: 'yeu', name: 'Thương' },
+  { id: 'ngacnhien', name: 'Ngạc nhiên' },
+  { id: 'buon', name: 'Buồn' },
+  { id: 'gian', name: 'Giận' },
+  { id: 'ngu', name: 'Buồn ngủ' },
+  { id: 'nhay', name: 'Nhảy cẫng' },
+  { id: 'cho', name: 'Đi dạo' },
+  { id: 'win', name: 'Ăn mừng' },
+  { id: 'lose', name: 'Xỉu' },
+  { id: 'dance-quay', name: 'Quẩy' },
+  { id: 'dance-lac', name: 'Lắc' },
+  { id: 'dance-floss', name: 'Floss' },
+  { id: 'dance-moonwalk', name: 'Moonwalk' },
+  { id: 'dance-siuuu', name: 'Siuuu' },
+]
+
 /** Games the muffin can play while someone waits for a match. */
 export const SOLO_GAMES: GameKind[] = ['caro', 'ttt', 'c4', 'tau']
 
@@ -308,6 +328,13 @@ export class AloClient {
     this.push({ id: randomId(), from: 'me', text, ts: Date.now() })
   }
 
+  /** Send a muffin sticker. */
+  sticker(id: string) {
+    if (this.state.status !== 'chatting' || !STICKERS.some((s) => s.id === id)) return
+    this.send({ t: 'sticker', id })
+    this.push({ id: randomId(), from: 'me', text: '', sticker: id, ts: Date.now() })
+  }
+
   typing(on: boolean) {
     if (this.state.status === 'chatting') this.send({ t: 'typing', on })
   }
@@ -470,6 +497,12 @@ export class AloClient {
       case 'msg':
         this.set({ peerTyping: false })
         this.push({ id: randomId(), from: 'them', text: m.text, ts: m.ts })
+        onSound('msg')
+        break
+      case 'sticker':
+        if (!STICKERS.some((s) => s.id === m.id)) break
+        this.set({ peerTyping: false })
+        this.push({ id: randomId(), from: 'them', text: '', sticker: m.id, ts: m.ts })
         onSound('msg')
         break
       case 'typing':

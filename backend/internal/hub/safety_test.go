@@ -81,3 +81,15 @@ func TestModeratorBanKicks(t *testing.T) {
 	a.send(map[string]any{"t": "find"})
 	a.expect("searching")
 }
+
+func TestSticker(t *testing.T) {
+	url, _, _ := setupHub(t)
+	a := dial(t, url, "aaaaaaaaaaaaaaaaaaaa")
+	b := dial(t, url, "bbbbbbbbbbbbbbbbbbbb")
+	pairUp(t, a, b)
+	a.send(map[string]any{"t": "sticker", "id": "../../etc/passwd"})
+	a.send(map[string]any{"t": "sticker", "id": "dance-siuuu"})
+	if m := b.expect("sticker"); m["id"] != "dance-siuuu" {
+		t.Fatalf("sticker: %v", m)
+	}
+}
