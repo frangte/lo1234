@@ -118,6 +118,9 @@ func spa(dir string) http.Handler {
 			http.ServeFile(w, r, filepath.Join(dir, "index.html"))
 			return
 		}
+		if strings.HasPrefix(r.URL.Path, "/lottie/") {
+			w.Header().Set("Cache-Control", "public, max-age=86400") // same as render.yaml
+		}
 		fs.ServeHTTP(w, r)
 	})
 }
