@@ -82,7 +82,7 @@ export default function Landing() {
             <StartButton className="lp-chip go" label="Bắt đầu">Bắt đầu</StartButton>
           </span>
           <p className="lp-agree">
-            Chỉ dành cho 18+. Bấm Bắt đầu là bồ đồng ý với <Link to="/dieu-khoan">Điều khoản</Link> và <Link to="/rieng-tu">Quyền riêng tư</Link>.
+            Bấm Bắt đầu là bồ đồng ý với <Link to="/dieu-khoan">Điều khoản</Link> và <Link to="/rieng-tu">Quyền riêng tư</Link>.
           </p>
           <ul className="lp-feats">
             {FEATURES.map(({ icon: Icon, text }) => (

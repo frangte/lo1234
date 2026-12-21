@@ -172,7 +172,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       const SizedBox(height: 16),
                       Text.rich(
                         TextSpan(children: [
-                          const TextSpan(text: 'Chỉ dành cho 18+. Bấm Bắt đầu là bồ đồng ý với '),
+                          const TextSpan(text: 'Bấm Bắt đầu là bồ đồng ý với '),
                           _linkSpan(context, 'Điều khoản', const TermsScreen()),
                           const TextSpan(text: ' và '),
                           _linkSpan(context, 'Quyền riêng tư', const PrivacyScreen()),
