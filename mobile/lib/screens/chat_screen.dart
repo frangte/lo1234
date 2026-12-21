@@ -499,7 +499,7 @@ class _SearchingState extends State<_Searching> {
       ),
       Padding(
         padding: const EdgeInsets.only(top: 8),
-        child: AloButton(label: 'Huỷ', onPressed: c.cancel),
+        child: AloButton(label: 'e đít rồ phai', onPressed: c.cancel),
       ),
     ]);
   }

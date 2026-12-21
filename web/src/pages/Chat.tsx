@@ -232,7 +232,7 @@ function Searching() {
       <h2>{same && region ? `Đang tìm người ở ${regionName(region)}…` : SEARCH_LINES[i]}</h2>
       <p>{same && region ? 'Hông có ai thì sau 10 giây sẽ tìm khắp nơi.' : 'Có người là ghép liền, bồ hổng cần làm gì hết.'}</p>
       <p className="mut" style={{ fontSize: 14 }}>Bồ đang là <b style={{ color: 'var(--fg)' }}>{profileLine(s.profile.name, s.profile.gender, s.prefs.hide ? '' : s.prefs.region)}</b></p>
-      <button className="btn" style={{ marginTop: 8 }} onClick={() => alo.cancel()}>Huỷ</button>
+      <button className="btn" style={{ marginTop: 8 }} onClick={() => alo.cancel()}>e đít rồ phai</button>
     </div>
   )
 }
