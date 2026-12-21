@@ -93,3 +93,39 @@ func TestSticker(t *testing.T) {
 		t.Fatalf("sticker: %v", m)
 	}
 }
+
+func TestPrivateRoom(t *testing.T) {
+	url, _, _ := setupHub(t)
+	a := dial(t, url, "aaaaaaaaaaaaaaaaaaaa")
+	b := dial(t, url, "bbbbbbbbbbbbbbbbbbbb")
+	s := dial(t, url, "cccccccccccccccccccc") // a stranger searching: must not take the room
+	s.send(map[string]any{"t": "find"})
+	s.expect("searching")
+
+	a.send(map[string]any{"t": "room_create"})
+	code, _ := a.expect("room_code")["code"].(string)
+	if len(code) != 6 {
+		t.Fatalf("code %q", code)
+	}
+	a.send(map[string]any{"t": "room_join", "id": code})
+	if m := a.expect("room_fail"); m["reason"] != "self" {
+		t.Fatalf("self join: %v", m)
+	}
+	b.send(map[string]any{"t": "room_join", "id": "zzzzzz"})
+	if m := b.expect("room_fail"); m["reason"] != "gone" {
+		t.Fatalf("bad code: %v", m)
+	}
+	b.send(map[string]any{"t": "room_join", "id": strings.ToLower(code)})
+	if m := b.expect("matched"); m["private"] != true {
+		t.Fatalf("matched: %v", m)
+	}
+	a.expect("matched")
+	a.send(map[string]any{"t": "msg", "text": "vô rồi nè"})
+	b.expect("msg")
+	// The code is used up.
+	c := dial(t, url, "dddddddddddddddddddd")
+	c.send(map[string]any{"t": "room_join", "id": code})
+	if m := c.expect("room_fail"); m["reason"] != "gone" {
+		t.Fatalf("reused code: %v", m)
+	}
+}

@@ -76,6 +76,10 @@ export type State = {
   keep: 'none' | 'sent' | 'asked' | 'done'
   /** Set when the current chat is with a friend who agreed to chat again. */
   peerPair: string
+  /** My private room ("phòng riêng") waiting for a friend to open the link. */
+  room: { code: string; expires: number } | null
+  /** The current chat came from a private room link. */
+  privateChat: boolean
   /** An open "rủ tám lại" invite: one I sent, or one a friend sent me. */
   call: { pair: string; from: 'me' | 'peer' } | null
   gameInvite: { game: GameKind; from: 'me' | 'peer' } | null
@@ -107,6 +111,8 @@ const initial = (): State => ({
   end: null,
   keep: 'none',
   peerPair: '',
+  room: null,
+  privateChat: false,
   call: null,
   gameInvite: null,
   game: null,
@@ -169,6 +175,8 @@ export class AloClient {
   private listeners = new Set<Listener>()
   private retry = 0
   private wantSearch = false
+  /** A room_create / room_join asked for before the socket was open (e.g. straight from a link). */
+  private pendingRoom: Record<string, unknown> | null = null
   private toastTimer: ReturnType<typeof setTimeout> | undefined
 
   subscribe = (l: Listener) => {
@@ -210,6 +218,10 @@ export class AloClient {
       this.set({ connected: true, status: this.state.status === 'connecting' ? 'idle' : this.state.status })
       this.send({ t: 'hello', pairs: Object.keys(this.state.friends) })
       if (this.wantSearch) this.find()
+      if (this.pendingRoom) {
+        this.send(this.pendingRoom)
+        this.pendingRoom = null
+      }
     }
     ws.onmessage = (e) => {
       try {
@@ -221,7 +233,7 @@ export class AloClient {
     ws.onclose = () => {
       this.ws = null
       const wasChatting = this.state.status === 'chatting'
-      this.set({ connected: false, friendOnline: {}, peerTyping: false, game: null, gameInvite: null, call: null })
+      this.set({ connected: false, friendOnline: {}, peerTyping: false, game: null, gameInvite: null, call: null, room: null })
       if (wasChatting) this.finishChat({ reason: 'disconnect', by: 'you' })
       if (this.state.status === 'searching') this.wantSearch = true
       const delay = Math.min(1000 * 2 ** this.retry++, 15000)
@@ -235,7 +247,7 @@ export class AloClient {
     this.wantSearch = true
     if (this.state.status === 'chatting') saveLastChat(this.state.lines)
     this.set({
-      status: 'searching', lines: [], end: null, peerTyping: false, keep: 'none', peerPair: '',
+      status: 'searching', lines: [], end: null, peerTyping: false, keep: 'none', peerPair: '', room: null, privateChat: false,
       game: null, gameInvite: null, peerCountry: '', peerRegion: '', peerName: '', peerGender: '', peerAvatar: '',
     })
     this.sendFind()
@@ -354,6 +366,29 @@ export class AloClient {
   keep() {
     const s = this.state
     if ((s.status === 'chatting' || s.status === 'ended') && !s.peerPair && (s.keep === 'none' || s.keep === 'asked')) this.send({ t: 'keep' })
+  }
+
+  // ---------- private rooms ----------
+
+  /** Make a private room; the server answers with a code for the link. */
+  createRoom() {
+    if (this.state.status === 'chatting') return
+    this.wantSearch = false
+    this.set({ status: this.state.status === 'connecting' ? 'connecting' : 'idle' })
+    this.sendRoom({ t: 'room_create' })
+  }
+  /** Open a friend's private room link. */
+  joinRoom(code: string) {
+    this.wantSearch = false
+    this.sendRoom({ t: 'room_join', id: code })
+  }
+  private sendRoom(msg: Record<string, unknown>) {
+    this.pendingRoom = this.send(msg) ? null : msg
+  }
+  cancelRoom() {
+    this.pendingRoom = null
+    this.send({ t: 'room_cancel' })
+    this.set({ room: null })
   }
 
   // ---------- chat again with a friend ----------
@@ -489,6 +524,7 @@ export class AloClient {
         this.set({
           status: 'chatting', peerCountry: m.country || '', peerRegion: m.region || '', lines: [], end: null, peerTyping: false,
           peerPair: typeof m.pair === 'string' ? m.pair : '', keep: m.pair ? 'done' : 'none', call: null, game: null, gameInvite: null,
+          room: null, privateChat: !!m.private,
           peerName: typeof m.name === 'string' ? m.name : '', peerGender: m.gender === 'nam' || m.gender === 'nu' ? m.gender : '',
           peerAvatar: isAvatar(m.avatar) ? m.avatar : '',
         })
@@ -516,6 +552,12 @@ export class AloClient {
       case 'banned':
         this.wantSearch = false
         this.set({ status: 'banned' })
+        break
+      case 'room_code':
+        this.set({ room: { code: m.code, expires: m.expires } })
+        break
+      case 'room_fail':
+        this.toast(m.reason === 'self' ? 'Đây là phòng của bồ mà, gửi link cho bạn đi' : m.reason === 'busy' ? 'Chủ phòng đang tám với người khác rồi' : 'Phòng này đóng rồi hoặc link sai, nhờ bạn tạo phòng mới nha')
         break
       case 'masked':
         this.toast('Mấy từ bậy đã được che với người kia 🙊')

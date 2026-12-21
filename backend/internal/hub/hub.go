@@ -91,6 +91,7 @@ type Hub struct {
 	clients map[*Client]bool
 	byCID   map[string]*Client
 	queue   []*Client
+	invites map[string]*Client // private room code -> the person waiting in it
 
 	// Filter masks swear words in chat and DMs (nil = off).
 	Filter *filter.Filter
@@ -102,6 +103,7 @@ func New(s *store.Store) *Hub {
 		rng:     rand.New(rand.NewSource(time.Now().UnixNano())),
 		clients: map[*Client]bool{},
 		byCID:   map[string]*Client{},
+		invites: map[string]*Client{},
 	}
 	go h.loop()
 	return h
@@ -165,6 +167,7 @@ func (h *Hub) unregister(c *Client) {
 	h.dequeue(c)
 	h.endRoom(c, "disconnect")
 	h.dropCall(c)
+	h.roomCancel(c)
 	c.solo = nil
 	if h.byCID[c.cid] == c {
 		delete(h.byCID, c.cid)
@@ -200,6 +203,12 @@ func (h *Hub) handle(c *Client, in *In) {
 		h.block(c)
 	case "sticker":
 		h.sticker(c, in.ID)
+	case "room_create":
+		h.roomCreate(c)
+	case "room_join":
+		h.roomJoin(c, in.ID)
+	case "room_cancel":
+		h.roomCancel(c)
 	case "keep":
 		h.keep(c)
 	case "game_invite":
@@ -247,6 +256,7 @@ func (h *Hub) find(c *Client, in *In) {
 	if c.room != nil {
 		h.endRoom(c, "skip")
 	}
+	h.roomCancel(c)
 	h.dequeue(c)
 	c.region, c.same, c.hide = "", false, in.Hide
 	if region.Valid(in.Region) {
@@ -315,14 +325,94 @@ func (h *Hub) dequeue(c *Client) {
 // match puts a and b in a new chat. pair is set when they are friends who
 // agreed to chat again; they don't need to "keep" each other then.
 func (h *Hub) match(a, b *Client, pair string) {
+	h.matchRoom(a, b, pair, false)
+}
+
+func (h *Hub) matchRoom(a, b *Client, pair string, private bool) {
 	r := &Room{id: store.NewID(), a: a, b: b, start: time.Now(), keep: map[*Client]bool{}, pair: pair, kept: pair != ""}
 	for _, x := range []*Client{a, b} {
 		h.endSolo(x, "matched")
 		h.dropCall(x)
 		x.room = r
 	}
-	a.sendJSON(matched(b, pair))
-	b.sendJSON(matched(a, pair))
+	for _, x := range []*Client{a, b} {
+		h.roomCancel(x)
+	}
+	ma, mb := matched(b, pair), matched(a, pair)
+	if private {
+		ma["private"], mb["private"] = true, true
+	}
+	a.sendJSON(ma)
+	b.sendJSON(mb)
+}
+
+// ---------- private rooms ("phòng riêng"): one person makes a link, a friend opens it ----------
+
+// RoomWait is how long a private room code stays open.
+var RoomWait = 30 * time.Minute
+
+const roomAlphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789" // no 0/O, 1/I/L
+
+func (h *Hub) roomCreate(c *Client) {
+	if c.room != nil {
+		return
+	}
+	if h.store.Banned(c.cid, c.ip) {
+		c.sendJSON(map[string]any{"t": "banned"})
+		return
+	}
+	h.roomCancel(c)
+	h.dequeue(c)
+	var code string
+	for {
+		b := make([]byte, 6)
+		for i := range b {
+			b[i] = roomAlphabet[h.rng.Intn(len(roomAlphabet))]
+		}
+		if code = string(b); h.invites[code] == nil {
+			break
+		}
+	}
+	h.invites[code] = c
+	c.inviteCode, c.inviteAt = code, time.Now()
+	c.sendJSON(map[string]any{"t": "room_code", "code": code, "expires": time.Now().Add(RoomWait).UnixMilli()})
+}
+
+func (h *Hub) roomJoin(c *Client, code string) {
+	code = strings.ToUpper(strings.TrimSpace(code))
+	fail := func(reason string) { c.sendJSON(map[string]any{"t": "room_fail", "reason": reason}) }
+	if h.store.Banned(c.cid, c.ip) {
+		c.sendJSON(map[string]any{"t": "banned"})
+		return
+	}
+	host := h.invites[code]
+	switch {
+	case host == nil || !h.clients[host] || time.Since(host.inviteAt) > RoomWait:
+		fail("gone")
+	case host == c || host.cid == c.cid:
+		fail("self")
+	case host.room != nil:
+		fail("busy")
+	case h.store.Blocked(host.cid, c.cid, c.ip) || h.store.Blocked(c.cid, host.cid, host.ip):
+		fail("gone") // don't say they were blocked
+	default:
+		if c.room != nil {
+			h.endRoom(c, "skip")
+		}
+		h.dequeue(host)
+		h.dequeue(c)
+		h.matchRoom(host, c, "", true)
+	}
+}
+
+func (h *Hub) roomCancel(c *Client) {
+	if c.inviteCode == "" {
+		return
+	}
+	if h.invites[c.inviteCode] == c {
+		delete(h.invites, c.inviteCode)
+	}
+	c.inviteCode = ""
 }
 
 // matched is what someone learns about their new stranger: the profile the

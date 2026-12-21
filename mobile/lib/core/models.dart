@@ -119,6 +119,16 @@ class Friend {
   }
 }
 
+/// My private room ("phòng riêng") waiting for a friend to open the link.
+class PrivateRoom {
+  final String code;
+  final int expires;
+  const PrivateRoom(this.code, this.expires);
+
+  /// The web link a friend opens (WEB_URL at build time, e.g. --dart-define=WEB_URL=https://lo1234.tinymap.live).
+  String get link => '${const String.fromEnvironment('WEB_URL', defaultValue: 'https://lo1234.tinymap.live')}/r/$code';
+}
+
 /// An open "rủ tám lại" invite. from: 'me' | 'peer'.
 class FriendCall {
   final String pair;

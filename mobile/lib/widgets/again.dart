@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lottie/lottie.dart';
 import '../core/alo_client.dart';
 import '../core/models.dart';
@@ -318,4 +319,94 @@ void showStickerSheet(BuildContext context, AloClient client) {
       ),
     ),
   );
+}
+
+/// "Phòng riêng" waiting for a friend: the link, the code, copy and cancel.
+class RoomPanel extends StatelessWidget {
+  final AloClient client;
+  const RoomPanel({super.key, required this.client});
+
+  @override
+  Widget build(BuildContext context) {
+    final room = client.room;
+    if (room == null) return const SizedBox.shrink();
+    final t = Tokens.of(context);
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 360),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('Phòng riêng đã sẵn sàng', style: TextStyle(color: t.fg, fontSize: 17, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          Text('Gửi link này cho bạn. Bạn mở link hoặc nhập mã trong app là hai bồ vô tám liền. Dùng một lần, mở trong 30 phút.',
+              textAlign: TextAlign.center, style: TextStyle(color: t.mut, fontSize: 14)),
+          const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(color: t.soft, borderRadius: BorderRadius.circular(12)),
+            child: SelectableText(room.link.replaceFirst(RegExp(r'^https?://'), ''),
+                textAlign: TextAlign.center, style: TextStyle(color: t.fg, fontWeight: FontWeight.w600)),
+          ),
+          const SizedBox(height: 8),
+          Text.rich(
+            TextSpan(children: [
+              const TextSpan(text: 'Mã phòng: '),
+              TextSpan(text: room.code, style: TextStyle(color: t.fg, fontWeight: FontWeight.w700, letterSpacing: 2)),
+            ]),
+            style: TextStyle(color: t.mut, fontSize: 14),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            alignment: WrapAlignment.center,
+            children: [
+              AloButton(
+                label: 'Chép link',
+                solid: true,
+                icon: const Icon(Icons.copy, size: 16),
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: '${room.link}\nVô tám với mình nè (mã ${room.code})'));
+                  if (context.mounted) {
+                    ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text('Đã chép link, dán gửi bạn nha')));
+                  }
+                },
+              ),
+              AloButton(label: 'Huỷ phòng', onPressed: client.cancelRoom),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text('Đang chờ bạn vô…', style: TextStyle(color: t.mut, fontSize: 13)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Ask for a friend's 6-letter room code and join.
+Future<void> askRoomCode(BuildContext context, AloClient client) async {
+  final ctl = TextEditingController();
+  final code = await showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Nhập mã phòng'),
+      content: TextField(
+        controller: ctl,
+        autofocus: true,
+        maxLength: 6,
+        textCapitalization: TextCapitalization.characters,
+        style: const TextStyle(fontSize: 20, letterSpacing: 4, fontWeight: FontWeight.w700),
+        textAlign: TextAlign.center,
+        decoration: const InputDecoration(hintText: 'ABC234', counterText: ''),
+        onSubmitted: (v) => Navigator.of(ctx).pop(v),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Huỷ')),
+        FilledButton(onPressed: () => Navigator.of(ctx).pop(ctl.text), child: const Text('Vô phòng')),
+      ],
+    ),
+  );
+  ctl.dispose();
+  if (code != null && RegExp(r'^[A-Za-z0-9]{6}$').hasMatch(code.trim())) client.joinRoom(code);
 }

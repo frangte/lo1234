@@ -17,6 +17,7 @@ import { OnlineCount } from './Home'
 import { FriendList, KeepAfterEnd, KeepButton } from '../components/Again'
 import { PresetChips } from '../components/Presets'
 import { StickerPanel } from '../components/Stickers'
+import { RoomPanel } from '../components/PrivateRoom'
 import { SOLO_GAMES } from '../lib/alo'
 
 const SEARCH_LINES = ['Đang tìm người lạ cho bồ…', 'Đợi xíu, sắp có người rồi…', 'Đang lùng khắp nơi…', 'Kiên nhẫn chút xíu nha…']
@@ -121,7 +122,7 @@ export default function Chat() {
             typing={s.peerTyping && inChat}
             top={
               <div className="sys">
-                {s.peerPair ? <>Tám lại với bồ quen <b>{alo.friendName(s.peerPair)}</b>{s.peerName && <> ({s.peerName})</>}</> : <>Đã ghép với <b>{s.peerName || 'một người lạ'}</b></>}
+                {s.peerPair ? <>Tám lại với bồ quen <b>{alo.friendName(s.peerPair)}</b>{s.peerName && <> ({s.peerName})</>}</> : s.privateChat ? <>Phòng riêng · đang tám với <b>{s.peerName || 'bạn của bồ'}</b></> : <>Đã ghép với <b>{s.peerName || 'một người lạ'}</b></>}
                 {(s.peerGender || s.peerRegion) && <> · {[genderName(s.peerGender), regionName(s.peerRegion)].filter(Boolean).join(' · ')}</>}
                 {!s.peerRegion && s.peerCountry && <> {flag(s.peerCountry)}</>}
                 <br />
@@ -143,7 +144,7 @@ export default function Chat() {
         {inChat && !stickers && <PresetChips s={s} quick={quick} />}
         {inChat && (
           <Composer
-            placeholder={s.peerPair ? 'Nhắn cho bồ quen…' : 'Nhắn cho người lạ…'}
+            placeholder={s.peerPair ? 'Nhắn cho bồ quen…' : s.privateChat ? 'Nhắn cho bạn…' : 'Nhắn cho người lạ…'}
             onSend={(t) => alo.say(t)}
             onTyping={(on) => alo.typing(on)}
             autoFocus
@@ -287,6 +288,14 @@ function Searching() {
 
 function Idle({ onReview }: { onReview: (l: ChatLine[]) => void }) {
   const last = loadLastChat()
+  const s = useAlo()
+  if (s.room)
+    return (
+      <div className="center">
+        <Mascot mood="nhay" size={96} bob />
+        <RoomPanel s={s} />
+      </div>
+    )
   return (
     <div className="center">
       <Mascot mood="vui" size={112} bob />
@@ -294,6 +303,7 @@ function Idle({ onReview }: { onReview: (l: ChatLine[]) => void }) {
       <p>Bấm cái là ghép với một người lạ đang online.</p>
       <ProfileCard />
       <StartButton className="btn solid lg" label="Bắt đầu">Bắt đầu</StartButton>
+      <StartButton className="btn" action={() => alo.createRoom()}>Tạo phòng riêng rủ bạn</StartButton>
       {last && (
         <button className="btn" onClick={() => onReview(last)}>Xem lại cuộc tám trước</button>
       )}

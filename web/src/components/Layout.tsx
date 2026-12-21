@@ -18,12 +18,24 @@ export default function Layout() {
 }
 
 /** Any "start chatting" control: shows the 18+ dialog the first time, then goes to /chat and searches. */
-export function StartButton({ className, children, label }: { className: string; children: React.ReactNode; label?: string }) {
+export function StartButton({
+  className,
+  children,
+  label,
+  action,
+}: {
+  className: string
+  children: React.ReactNode
+  label?: string
+  /** What to do after the 18+ check; default: look for a stranger. */
+  action?: () => void
+}) {
   const nav = useNavigate()
   const [gate, setGate] = useState(false)
   const go = () => {
     nav('/chat')
-    alo.find()
+    if (action) action()
+    else alo.find()
   }
   return (
     <>

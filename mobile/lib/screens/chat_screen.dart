@@ -258,6 +258,11 @@ class _ChatScreenState extends State<ChatScreen> {
           Mascot(mood: Mood.ngu, size: 104, bob: true),
           _P('Đang kết nối…'),
         ]);
+      case Status.idle when c.room != null:
+        content = _CenterBox(children: [
+          const Mascot(mood: Mood.nhay, size: 96, bob: true),
+          RoomPanel(client: c),
+        ]);
       case Status.idle:
         content = _CenterBox(children: [
           const Mascot(mood: Mood.vui, size: 112, bob: true),
@@ -272,6 +277,25 @@ class _ChatScreenState extends State<ChatScreen> {
             onPressed: () async {
               if (await ensureAge(context, c)) c.find();
             },
+          ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            alignment: WrapAlignment.center,
+            children: [
+              AloButton(
+                label: 'Tạo phòng riêng rủ bạn',
+                onPressed: () async {
+                  if (await ensureAge(context, c)) c.createRoom();
+                },
+              ),
+              AloButton(
+                label: 'Nhập mã phòng',
+                onPressed: () async {
+                  if (await ensureAge(context, c) && context.mounted) await askRoomCode(context, c);
+                },
+              ),
+            ],
           ),
           FriendList(client: c),
         ]);
@@ -294,9 +318,11 @@ class _ChatScreenState extends State<ChatScreen> {
           top: SysLine(
             child: Text.rich(
               TextSpan(children: [
-                TextSpan(text: c.peerPair.isNotEmpty ? 'Tám lại với bồ quen ' : 'Đã ghép với '),
+                TextSpan(text: c.peerPair.isNotEmpty ? 'Tám lại với bồ quen ' : (c.privateChat ? 'Phòng riêng · đang tám với ' : 'Đã ghép với ')),
                 TextSpan(
-                  text: c.peerPair.isNotEmpty ? c.friendName(c.peerPair) : (c.peerName.isNotEmpty ? c.peerName : 'một người lạ'),
+                  text: c.peerPair.isNotEmpty
+                      ? c.friendName(c.peerPair)
+                      : (c.peerName.isNotEmpty ? c.peerName : (c.privateChat ? 'bạn của bồ' : 'một người lạ')),
                   style: TextStyle(color: t.fg, fontWeight: FontWeight.w600),
                 ),
                 if (c.peerPair.isNotEmpty && c.peerName.isNotEmpty) TextSpan(text: ' (${c.peerName})'),
@@ -358,7 +384,7 @@ class _ChatScreenState extends State<ChatScreen> {
             if (inChat)
               Composer(
                 key: const ValueKey('composer'),
-                placeholder: c.peerPair.isNotEmpty ? 'Nhắn cho bồ quen…' : 'Nhắn cho người lạ…',
+                placeholder: c.peerPair.isNotEmpty ? 'Nhắn cho bồ quen…' : (c.privateChat ? 'Nhắn cho bạn…' : 'Nhắn cho người lạ…'),
                 onSend: c.say,
                 onTyping: c.typing,
               ),

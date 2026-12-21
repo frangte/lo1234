@@ -34,20 +34,22 @@ type Client struct {
 	guess string // province code guessed from the CDN's geolocation header
 
 	// guarded by hub.mu
-	room      *Room
-	searching bool
-	since     time.Time // when the current search started
-	region    string    // province code the user picked ("" = not set)
-	same      bool      // prefer strangers from the same province
-	hide      bool      // don't show my province to strangers
-	name      string    // display name picked on the device, sent with "find"
-	gender    string    // "nam" | "nu" | ""
-	avatar    string    // mascot mood picked on the device
-	pairs     map[string]bool
-	lastRoom  *Room  // the chat that ended most recently
-	calling   string // pair id of the friend c invited to chat again
-	callAt    time.Time
-	solo      game.Game // a game against the muffin while waiting
+	room       *Room
+	searching  bool
+	since      time.Time // when the current search started
+	region     string    // province code the user picked ("" = not set)
+	same       bool      // prefer strangers from the same province
+	hide       bool      // don't show my province to strangers
+	name       string    // display name picked on the device, sent with "find"
+	gender     string    // "nam" | "nu" | ""
+	avatar     string    // mascot mood picked on the device
+	pairs      map[string]bool
+	lastRoom   *Room  // the chat that ended most recently
+	calling    string // pair id of the friend c invited to chat again
+	callAt     time.Time
+	solo       game.Game // a game against the muffin while waiting
+	inviteCode string    // private room code this person is waiting in
+	inviteAt   time.Time
 
 	sendMu sync.Mutex
 	closed bool

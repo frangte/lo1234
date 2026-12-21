@@ -42,6 +42,9 @@ class AloClient extends ChangeNotifier {
   Keep keep = Keep.none; // "muốn tám tiếp" in the current/just-ended chat
   String peerPair = ''; // set when this chat is with a bồ quen who agreed to chat again
   FriendCall? friendCall; // an open "rủ tám lại" invite
+  PrivateRoom? room; // my private room, waiting for a friend
+  bool privateChat = false; // this chat came from a private room link
+  Map<String, dynamic>? _pendingRoom; // room_create / room_join asked for before the socket was open
 
   /// Canned messages: conversation starters and quick replies.
   Presets presets = defaultPresets;
@@ -350,7 +353,38 @@ class AloClient extends ChangeNotifier {
     _notify();
     _send({'t': 'hello', 'pairs': friends.keys.toList()});
     if (_wantSearch) find();
+    final pending = _pendingRoom;
+    if (pending != null) {
+      _pendingRoom = null;
+      _send(pending);
+    }
   }
+
+  // ---- phòng riêng ----
+
+  /// Make a private room; the server answers with a code for the link.
+  void createRoom() {
+    if (status == Status.chatting) return;
+    _wantSearch = false;
+    if (status == Status.searching) status = Status.idle;
+    _sendRoom({'t': 'room_create'});
+    _notify();
+  }
+
+  /// Join a friend's private room by its 6-letter code.
+  void joinRoom(String code) {
+    _wantSearch = false;
+    _sendRoom({'t': 'room_join', 'id': code.trim().toUpperCase()});
+  }
+
+  void cancelRoom() {
+    _pendingRoom = null;
+    _send({'t': 'room_cancel'});
+    room = null;
+    _notify();
+  }
+
+  void _sendRoom(Map<String, dynamic> msg) => _pendingRoom = _send(msg) ? null : msg;
 
   void _onClose(int gen) {
     if (gen != _gen || _ch == null) return; // already handled for this connection
@@ -370,6 +404,7 @@ class AloClient extends ChangeNotifier {
     game = null;
     gameInvite = null;
     friendCall = null;
+    room = null;
     friendOnline = {};
     _setSolo(false);
     _notify();
@@ -425,6 +460,8 @@ class AloClient extends ChangeNotifier {
     peerAvatar = '';
     peerPair = '';
     keep = Keep.none;
+    room = null;
+    privateChat = false;
     _setSolo(false);
     _notify();
     _sendFind();
@@ -641,6 +678,8 @@ class AloClient extends ChangeNotifier {
         peerAvatar = isAvatar(m['avatar']) ? m['avatar'] as String : '';
         peerPair = _str(m['pair']);
         keep = peerPair.isNotEmpty ? Keep.done : Keep.none;
+        room = null;
+        privateChat = m['private'] == true;
         lines = [];
         end = null;
         peerTyping = false;
@@ -683,6 +722,16 @@ class AloClient extends ChangeNotifier {
         _wantSearch = false;
         status = Status.banned;
         _notify();
+      case 'room_code':
+        room = PrivateRoom(_str(m['code']), _int(m['expires']) ?? 0);
+        _notify();
+      case 'room_fail':
+        final reason = _str(m['reason']);
+        _showToast(reason == 'self'
+            ? 'Đây là phòng của bồ mà, gửi link cho bạn đi'
+            : reason == 'busy'
+                ? 'Chủ phòng đang tám với người khác rồi'
+                : 'Phòng này đóng rồi hoặc mã sai, nhờ bạn tạo phòng mới nha');
       case 'masked':
         _showToast('Mấy từ bậy đã được che với người kia 🙊');
       case 'slow_down':
